@@ -18,6 +18,7 @@
 #include "Physics/SceneSerializer.h"
 #include "Physics/SimulationRecorder.h"
 #include "Renderer/EditorUI.h"
+#include "Renderer/ABCompareLab.h"
 #include "Renderer/FileDialog.h"
 #include "Renderer/Renderer.h"
 #include "Renderer/SoundEngine.h"
@@ -3057,6 +3058,8 @@ int main()
 
         SoundEngine soundEngine;
         const bool audioReady = soundEngine.init();
+        ABCompareLab abCompareLab;
+        bool abMouseJustPressed = false;
         std::vector<AcousticRippleFX> acousticRipples;
         acousticRipples.reserve(48);
         auto emitAcousticRipple = [&](const Vector2& wp, float radius, float duration, SDL_Color col)
@@ -3557,6 +3560,18 @@ int main()
                 if (event.type == SDL_QUIT)
                 {
                     running = false;
+                }
+                else if (abCompareLab.isOpen())
+                {
+                    if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)
+                    {
+                        abCompareLab.handleEscape();
+                    }
+                    else if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT)
+                    {
+                        abMouseJustPressed = true;
+                    }
+                    continue;
                 }
                 else if ((paletteWasOpen || editorUI.isCommandPaletteOpen() ||
                           pieWasOpen || editorUI.isRadialPieOpen() ||
@@ -8256,6 +8271,34 @@ int main()
                 }
             }
 
+            if (actions.toggleABCompare)
+            {
+                abCompareLab.toggle();
+            }
+            if (abCompareLab.isOpen())
+            {
+                int mx = 0, my = 0;
+                SDL_GetMouseState(&mx, &my);
+                abCompareLab.update(deltaTime);
+                const SDL_Color accColors[5] = {
+                    SDL_Color{ 71, 114, 179, 255 }, SDL_Color{ 217, 130, 43, 255 },
+                    SDL_Color{ 38, 162, 138, 255 }, SDL_Color{ 208, 72, 92, 255 },
+                    SDL_Color{ 132, 94, 212, 255 }
+                };
+                const SDL_Color acc = accColors[std::clamp(viewState.accentColorIndex, 0, 4)];
+                abCompareLab.render(
+                    renderer.getSDLRenderer(),
+                    editorUI.getTextRenderer(),
+                    renderer.getWindowWidth(),
+                    renderer.getWindowHeight(),
+                    mx,
+                    my,
+                    abMouseJustPressed,
+                    viewState.lightMode,
+                    acc
+                );
+                abMouseJustPressed = false;
+            }
             editorUI.endFrame();
             if (pendingScreenshotCapture)
             {

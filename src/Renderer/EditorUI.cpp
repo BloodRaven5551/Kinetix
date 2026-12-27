@@ -2168,6 +2168,11 @@ int EditorUI::renderWorldTab(
     {
         actions.exportCSV = true;
     }
+    sy += 24;
+    if (drawPillButton(sdl, SDL_Rect{ sx, sy, sw, 22 }, "Open A/B Comparison Lab", false, accentColor(), true))
+    {
+        actions.toggleABCompare = true;
+    }
     sy += 25;
     drawSlider(sdl, 320, sx, sy, sw, "Camera Zoom", state.cameraZoom, 0.25f, 4.0f, "x", 2, true);
     sy += 26;
@@ -3996,6 +4001,7 @@ void EditorUI::renderActiveMenuDropdown(
             { false, "Cycle Heatmap Mode",      "",           state.heatmapMode > 0, true, true, 319 },
             { false, "Audio Enabled",           "",           state.audioEnabled, true, true, 320 },
             { false, "Sound-Wave Ripples",      "",           state.showSoundRipples, true, true, 321 },
+            { false, "A/B Comparison Lab",      "",           false, false, true, 322 },
             { false, "Toggle Fullscreen",       "F11",        false, false, true, 312 }
         };
         break;
@@ -4181,6 +4187,7 @@ void EditorUI::renderActiveMenuDropdown(
             case 319: state.heatmapMode = (state.heatmapMode + 1) % 5; break;
             case 320: state.audioEnabled = !state.audioEnabled; actions.audioSettingsChanged = true; break;
             case 321: state.showSoundRipples = !state.showSoundRipples; break;
+            case 322: actions.toggleABCompare = true; break;
             case 401: actions.selectLatestBody = true; break;
             case 402: actions.selectNextBody = true; break;
             case 403: actions.deselectAll = true; break;
@@ -4630,6 +4637,9 @@ void EditorUI::renderCommandPaletteModal(
         triggerGraphDragFromRule = -1;
         openMenuIndex = -1;
         showHelpOverlay = false;
+    });
+    addCmd("Panel", "Open Split-Screen A/B Comparison Lab", "", "compare gravity restitution friction ccd side by side experiment", true, [&]() {
+        actions.toggleABCompare = true;
     });
     addCmd("Panel", "Open Radial Pie Menu", "Z", "wheel ring cursor quick tool menu", true, [&]() {
         openRadialPieAtCursor();

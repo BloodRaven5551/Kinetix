@@ -13,7 +13,7 @@
   "leftToolbarCollapsed": false,
   "sidebarCollapsed": false,
   "outlinerExpanded": false,
-  "showPrefabShelf": true,
+  "showPrefabShelf": false,
   "ccdEnabled": true,
   "warmStartingEnabled": true,
   "sleepingEnabled": true,

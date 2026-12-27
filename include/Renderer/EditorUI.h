@@ -377,6 +377,7 @@ struct EditorActions
     bool importSelectedSound = false;
     bool previewSelectedSound = false;
     bool resetSelectedSound = false;
+    bool toggleABCompare = false;
 
     int requestedSelectedShape = -1;
     bool selectedMassChanged = false;
