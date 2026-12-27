@@ -23,6 +23,7 @@
   "motionTrailsEnabled": true,
   "audioEnabled": true,
   "showSoundRipples": true,
+  "showFieldStreamlines": true,
   "masterVolume": 1,
   "audioMuted_0": false,
   "audioPath_0": "",

@@ -2160,6 +2160,18 @@ int EditorUI::renderWorldTab(
         SDL_Color{ 76, 198, 240, 255 }
     );
     sy += 24;
+    drawSwitchRow(
+        sdl,
+        sx,
+        sy,
+        sw,
+        "Field Streamlines",
+        state.showFieldStreamlines,
+        "Vector Field Streamlines",
+        "Animates directional flow ribbons and arrows across Gravity Wells, Magnetic Fields, Fluid Volumes, and Time Zones.",
+        SDL_Color{ 146, 128, 255, 255 }
+    );
+    sy += 24;
     if (drawPillButton(sdl, SDL_Rect{ sx, sy, portalHalfW, 20 }, "Clear VFX", false, SDL_Color{ 192, 68, 68, 255 }, true))
     {
         actions.clearVFX = true;
@@ -4002,6 +4014,7 @@ void EditorUI::renderActiveMenuDropdown(
             { false, "Cycle Heatmap Mode",      "",           state.heatmapMode > 0, true, true, 319 },
             { false, "Audio Enabled",           "",           state.audioEnabled, true, true, 320 },
             { false, "Sound-Wave Ripples",      "",           state.showSoundRipples, true, true, 321 },
+            { false, "Field Streamlines",       "",           state.showFieldStreamlines, true, true, 323 },
             { false, "A/B Comparison Lab",      "",           false, false, true, 322 },
             { false, "Toggle Fullscreen",       "F11",        false, false, true, 312 }
         };
@@ -4190,6 +4203,7 @@ void EditorUI::renderActiveMenuDropdown(
             case 320: state.audioEnabled = !state.audioEnabled; actions.audioSettingsChanged = true; break;
             case 321: state.showSoundRipples = !state.showSoundRipples; break;
             case 322: actions.toggleABCompare = true; break;
+            case 323: state.showFieldStreamlines = !state.showFieldStreamlines; break;
             case 401: actions.selectLatestBody = true; break;
             case 402: actions.selectNextBody = true; break;
             case 403: actions.deselectAll = true; break;
@@ -4596,6 +4610,7 @@ void EditorUI::renderCommandPaletteModal(
     addCmd("View", "Heatmap: Sleep / Motion State", "", "sleeping awake static kinematic overlay", true, [&]() { state.heatmapMode = 4; });
     addCmd("View", state.audioEnabled ? "Mute Audio (OFF)" : "Enable Audio (ON)", "", "sound sfx volume mute unmute", true, [&]() { state.audioEnabled = !state.audioEnabled; actions.audioSettingsChanged = true; });
     addCmd("View", state.showSoundRipples ? "Hide Sound-Wave Ripples" : "Show Sound-Wave Ripples", "", "acoustic waves rings visual sound", true, [&]() { state.showSoundRipples = !state.showSoundRipples; });
+    addCmd("View", state.showFieldStreamlines ? "Hide Field Streamlines" : "Show Field Streamlines", "", "vector field flow arrows gravity magnetic fluid time zone streamlines", true, [&]() { state.showFieldStreamlines = !state.showFieldStreamlines; });
     addCmd("View", "Preview Sound: Impact", "", "audio test sfx collision", true, [&]() { actions.previewSoundEvent = 0; });
     addCmd("View", "Preview Sound: Blast", "", "audio test sfx explosion boom", true, [&]() { actions.previewSoundEvent = 1; });
     addCmd("View", "Preview Sound: Shatter", "", "audio test sfx glass fracture", true, [&]() { actions.previewSoundEvent = 2; });

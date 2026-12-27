@@ -44,6 +44,7 @@ struct StudioSettings
 
     bool audioEnabled = true;
     bool showSoundRipples = true;
+    bool showFieldStreamlines = true;
     float masterVolume = 0.72f;
     std::array<bool, 8> audioEventMuted{};
     std::array<std::string, 8> audioCustomPaths{};
@@ -74,6 +75,7 @@ struct StudioSettings
         motionTrailsEnabled = s.motionTrailsEnabled;
         audioEnabled = s.audioEnabled;
         showSoundRipples = s.showSoundRipples;
+        showFieldStreamlines = s.showFieldStreamlines;
         masterVolume = std::clamp(s.masterVolume, 0.0f, 1.0f);
         audioEventMuted = s.audioEventMuted;
         audioCustomPaths = s.audioCustomPaths;
@@ -105,6 +107,7 @@ struct StudioSettings
         s.motionTrailsEnabled = motionTrailsEnabled;
         s.audioEnabled = audioEnabled;
         s.showSoundRipples = showSoundRipples;
+        s.showFieldStreamlines = showFieldStreamlines;
         s.masterVolume = std::clamp(masterVolume, 0.0f, 1.0f);
         s.audioEventMuted = audioEventMuted;
         s.audioCustomPaths = audioCustomPaths;
@@ -136,6 +139,7 @@ struct StudioSettings
                motionTrailsEnabled == other.motionTrailsEnabled &&
                audioEnabled == other.audioEnabled &&
                showSoundRipples == other.showSoundRipples &&
+               showFieldStreamlines == other.showFieldStreamlines &&
                std::fabs(masterVolume - other.masterVolume) < 0.001f &&
                audioEventMuted == other.audioEventMuted &&
                audioCustomPaths == other.audioCustomPaths;
@@ -174,6 +178,7 @@ struct StudioSettings
             << "  \"motionTrailsEnabled\": " << b(motionTrailsEnabled) << ",\n"
             << "  \"audioEnabled\": " << b(audioEnabled) << ",\n"
             << "  \"showSoundRipples\": " << b(showSoundRipples) << ",\n"
+            << "  \"showFieldStreamlines\": " << b(showFieldStreamlines) << ",\n"
             << "  \"masterVolume\": " << std::clamp(masterVolume, 0.0f, 1.0f) << ",\n";
         auto escapeStr = [](const std::string& raw)
         {
@@ -294,6 +299,7 @@ struct StudioSettings
             else if (key == "motionTrailsEnabled") { motionTrailsEnabled = parseBool(); parsedAny = true; }
             else if (key == "audioEnabled") { audioEnabled = parseBool(); parsedAny = true; }
             else if (key == "showSoundRipples") { showSoundRipples = parseBool(); parsedAny = true; }
+            else if (key == "showFieldStreamlines") { showFieldStreamlines = parseBool(); parsedAny = true; }
             else if (key == "masterVolume") { masterVolume = parseFloat(masterVolume, 0.0f, 1.0f); parsedAny = true; }
             else if (key.rfind("audioMuted_", 0) == 0 && key.size() == 12)
             {

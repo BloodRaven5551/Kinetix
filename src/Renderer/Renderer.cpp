@@ -3527,3 +3527,327 @@ void Renderer::drawStatusOverlay(
         SDL_RenderFillRect(sdlRenderer, &bar2);
     }
 }
+
+void Renderer::drawFieldStreamlines(
+    const PhysicsWorld& world,
+    float animTime,
+    bool lightMode
+) const
+{
+    if (sdlRenderer == nullptr)
+    {
+        return;
+    }
+
+    SDL_SetRenderDrawBlendMode(sdlRenderer, SDL_BLENDMODE_BLEND);
+
+    auto drawArrowHead = [&](const Vector2& tipScreen, const Vector2& dirScreen, float sizePx, SDL_Color col)
+    {
+        const float len = dirScreen.magnitude();
+        if (len <= 1e-4f)
+        {
+            return;
+        }
+        const Vector2 fwd = dirScreen / len;
+        const Vector2 perp(-fwd.y, fwd.x);
+        const Vector2 p1 = tipScreen - fwd * sizePx + perp * (sizePx * 0.58f);
+        const Vector2 p2 = tipScreen - fwd * sizePx - perp * (sizePx * 0.58f);
+        SDL_SetRenderDrawColor(sdlRenderer, col.r, col.g, col.b, col.a);
+        SDL_RenderDrawLine(sdlRenderer, static_cast<int>(tipScreen.x), static_cast<int>(tipScreen.y), static_cast<int>(p1.x), static_cast<int>(p1.y));
+        SDL_RenderDrawLine(sdlRenderer, static_cast<int>(tipScreen.x), static_cast<int>(tipScreen.y), static_cast<int>(p2.x), static_cast<int>(p2.y));
+    };
+
+    // 1. GravityWell: 12 radial spokes with 3 animated inward (or outward anti-gravity) pulse ribbons & chevrons
+    for (const PhysicsWorld::GravityWell* gw : world.getGravityWells())
+    {
+        if (gw == nullptr || !gw->enabled)
+        {
+            continue;
+        }
+        const Vector2 center = gw->effectiveCenter();
+        const float innerR = std::max(0.55f, gw->minRadius * 1.12f);
+        const float maxAllowed = (gw->maxRadius > 0.0f) ? gw->maxRadius : (innerR * 4.5f);
+        const float outerR = std::clamp(std::min(maxAllowed, innerR * 4.2f), innerR + 1.2f, 18.0f);
+        const bool repulsive = gw->strengthMu < 0.0f;
+        const float speed = std::clamp(std::sqrt(std::fabs(gw->strengthMu)) * 0.045f, 0.25f, 1.35f);
+        const SDL_Color baseCol = repulsive
+            ? (lightMode ? SDL_Color{ 206, 98, 36, 175 } : SDL_Color{ 255, 148, 86, 175 })
+            : (lightMode ? SDL_Color{ 98, 72, 206, 175 } : SDL_Color{ 146, 128, 255, 175 });
+
+        constexpr int kSpokes = 12;
+        constexpr int kPulses = 3;
+        for (int s = 0; s < kSpokes; ++s)
+        {
+            const float angle = (kTwoPi * static_cast<float>(s)) / static_cast<float>(kSpokes) + animTime * (repulsive ? -0.04f : 0.04f);
+            const Vector2 dir(std::cos(angle), std::sin(angle));
+
+            // Faint guide spoke
+            const Vector2 sA = worldToScreen(center + dir * innerR);
+            const Vector2 sB = worldToScreen(center + dir * outerR);
+            SDL_SetRenderDrawColor(sdlRenderer, baseCol.r, baseCol.g, baseCol.b, static_cast<Uint8>(lightMode ? 48 : 38));
+            SDL_RenderDrawLine(sdlRenderer, static_cast<int>(sA.x), static_cast<int>(sA.y), static_cast<int>(sB.x), static_cast<int>(sB.y));
+
+            for (int p = 0; p < kPulses; ++p)
+            {
+                const float phase = std::fmod(animTime * speed + static_cast<float>(p) / static_cast<float>(kPulses) + static_cast<float>(s) * 0.07f, 1.0f);
+                const float t = repulsive ? phase : (1.0f - phase);
+                const float segLenFrac = 0.16f;
+                const float rTail = std::clamp(innerR + (outerR - innerR) * (repulsive ? (t - segLenFrac) : (t + segLenFrac)), innerR, outerR);
+                const float rHead = innerR + (outerR - innerR) * t;
+                if (std::fabs(rHead - rTail) < 0.08f)
+                {
+                    continue;
+                }
+                const float fade = std::sin(phase * 3.14159265f);
+                SDL_Color segCol = baseCol;
+                segCol.a = static_cast<Uint8>(std::clamp(fade * 195.0f, 16.0f, 200.0f));
+                const Vector2 pTail = worldToScreen(center + dir * rTail);
+                const Vector2 pHead = worldToScreen(center + dir * rHead);
+                SDL_SetRenderDrawColor(sdlRenderer, segCol.r, segCol.g, segCol.b, segCol.a);
+                SDL_RenderDrawLine(sdlRenderer, static_cast<int>(pTail.x), static_cast<int>(pTail.y), static_cast<int>(pHead.x), static_cast<int>(pHead.y));
+                drawArrowHead(pHead, pHead - pTail, 5.5f, segCol);
+            }
+        }
+    }
+
+    // 2. MagneticField: animated cyclotron swirl arcs indicating Lorentz curvature direction (+B / -B)
+    for (const PhysicsWorld::MagneticField* mf : world.getMagneticFields())
+    {
+        if (mf == nullptr || !mf->enabled || std::fabs(mf->strengthB) < 0.01f)
+        {
+            continue;
+        }
+        const float minX = mf->bounds.min.x;
+        const float maxX = mf->bounds.max.x;
+        const float minY = mf->bounds.min.y;
+        const float maxY = mf->bounds.max.y;
+        const float w = maxX - minX;
+        const float h = maxY - minY;
+        if (w < 0.4f || h < 0.4f)
+        {
+            continue;
+        }
+        const bool posB = mf->strengthB >= 0.0f;
+        const float swirlDir = posB ? 1.0f : -1.0f;
+        const float omega = std::clamp(std::fabs(mf->strengthB) * 0.65f, 0.45f, 2.8f);
+        const SDL_Color col = posB
+            ? (lightMode ? SDL_Color{ 14, 140, 168, 170 } : SDL_Color{ 56, 218, 236, 170 })
+            : (lightMode ? SDL_Color{ 178, 48, 120, 170 } : SDL_Color{ 238, 102, 170, 170 });
+
+        const int cols = std::clamp(static_cast<int>(w / 1.8f), 1, 5);
+        const int rows = std::clamp(static_cast<int>(h / 1.8f), 1, 4);
+        const float arcRadius = std::min(w / static_cast<float>(cols), h / static_cast<float>(rows)) * 0.30f;
+
+        for (int iy = 0; iy < rows; ++iy)
+        {
+            for (int ix = 0; ix < cols; ++ix)
+            {
+                const Vector2 c(
+                    minX + w * ((static_cast<float>(ix) + 0.5f) / static_cast<float>(cols)),
+                    minY + h * ((static_cast<float>(iy) + 0.5f) / static_cast<float>(rows))
+                );
+                const float baseAngle = animTime * omega * swirlDir + static_cast<float>(ix + iy) * 0.9f;
+                constexpr int kArcs = 2;
+                constexpr int kSegs = 10;
+                constexpr float kArcSpan = 1.65f;
+                for (int a = 0; a < kArcs; ++a)
+                {
+                    const float a0 = baseAngle + static_cast<float>(a) * 3.14159265f;
+                    Vector2 prevPt = worldToScreen(c + Vector2(std::cos(a0), std::sin(a0)) * arcRadius);
+                    Vector2 lastDir(1.0f, 0.0f);
+                    for (int k = 1; k <= kSegs; ++k)
+                    {
+                        const float frac = static_cast<float>(k) / static_cast<float>(kSegs);
+                        const float ang = a0 + frac * kArcSpan * swirlDir;
+                        const Vector2 curPt = worldToScreen(c + Vector2(std::cos(ang), std::sin(ang)) * arcRadius);
+                        SDL_Color segCol = col;
+                        segCol.a = static_cast<Uint8>(std::clamp(frac * 185.0f, 24.0f, 185.0f));
+                        SDL_SetRenderDrawColor(sdlRenderer, segCol.r, segCol.g, segCol.b, segCol.a);
+                        SDL_RenderDrawLine(sdlRenderer, static_cast<int>(prevPt.x), static_cast<int>(prevPt.y), static_cast<int>(curPt.x), static_cast<int>(curPt.y));
+                        lastDir = curPt - prevPt;
+                        prevPt = curPt;
+                    }
+                    drawArrowHead(prevPt, lastDir, 5.0f, col);
+                }
+            }
+        }
+    }
+
+    // 3. FluidVolume: wavy current ribbons along flowVelocity (or gentle buoyant updraft chevrons if still)
+    for (const PhysicsWorld::FluidVolume* fv : world.getFluidVolumes())
+    {
+        if (fv == nullptr)
+        {
+            continue;
+        }
+        const float minX = fv->bounds.min.x;
+        const float maxX = fv->bounds.max.x;
+        const float minY = fv->bounds.min.y;
+        const float maxY = fv->bounds.max.y;
+        const float w = maxX - minX;
+        const float h = maxY - minY;
+        if (w < 0.4f || h < 0.4f)
+        {
+            continue;
+        }
+
+        const SDL_Rect clipPrev{
+            static_cast<int>(std::floor(worldToScreen(Vector2(minX, minY)).x)),
+            static_cast<int>(std::floor(worldToScreen(Vector2(minX, minY)).y)),
+            static_cast<int>(std::ceil(worldToScreen(Vector2(maxX, maxY)).x - worldToScreen(Vector2(minX, minY)).x)),
+            static_cast<int>(std::ceil(worldToScreen(Vector2(maxX, maxY)).y - worldToScreen(Vector2(minX, minY)).y))
+        };
+        SDL_Rect oldClip{};
+        const bool hadClip = SDL_RenderIsClipEnabled(sdlRenderer) == SDL_TRUE;
+        if (hadClip)
+        {
+            SDL_RenderGetClipRect(sdlRenderer, &oldClip);
+        }
+        SDL_Rect mergedClip = clipPrev;
+        if (hadClip && !SDL_IntersectRect(&oldClip, &clipPrev, &mergedClip))
+        {
+            continue;
+        }
+        if (mergedClip.w <= 0 || mergedClip.h <= 0)
+        {
+            continue;
+        }
+        SDL_RenderSetClipRect(sdlRenderer, &mergedClip);
+
+        const float flowSpeed = fv->flowVelocity.magnitude();
+        const SDL_Color col = lightMode
+            ? SDL_Color{ 18, 122, 172, 165 }
+            : SDL_Color{ 86, 206, 248, 155 };
+
+        if (flowSpeed > 0.08f)
+        {
+            const Vector2 dir = fv->flowVelocity / flowSpeed;
+            const Vector2 perp(-dir.y, dir.x);
+            const float animSpeed = std::clamp(flowSpeed * 0.45f, 0.35f, 2.8f);
+            const Vector2 center((minX + maxX) * 0.5f, (minY + maxY) * 0.5f);
+            const float spanAlong = std::fabs(dir.x) * w + std::fabs(dir.y) * h;
+            const float spanCross = std::fabs(perp.x) * w + std::fabs(perp.y) * h;
+            const int lanes = std::clamp(static_cast<int>(spanCross / 0.95f), 2, 7);
+            const float ribbonLen = std::clamp(spanAlong * 0.28f, 0.55f, 1.8f);
+
+            for (int l = 0; l < lanes; ++l)
+            {
+                const float crossOff = (static_cast<float>(l) + 0.5f) / static_cast<float>(lanes) - 0.5f;
+                const Vector2 laneBase = center + perp * (crossOff * spanCross * 0.88f);
+                constexpr int kStreamlets = 3;
+                for (int s = 0; s < kStreamlets; ++s)
+                {
+                    const float phase = std::fmod(animTime * animSpeed / std::max(1.5f, spanAlong) + static_cast<float>(s) / static_cast<float>(kStreamlets) + static_cast<float>(l) * 0.19f, 1.0f);
+                    const float alongStart = (phase - 0.5f) * (spanAlong + ribbonLen) - ribbonLen * 0.5f;
+                    const float fade = std::sin(phase * 3.14159265f);
+                    SDL_Color rc = col;
+                    rc.a = static_cast<Uint8>(std::clamp(fade * 175.0f, 18.0f, 175.0f));
+                    constexpr int kSegs = 6;
+                    Vector2 prevPt{};
+                    Vector2 lastDir(1.0f, 0.0f);
+                    for (int k = 0; k <= kSegs; ++k)
+                    {
+                        const float u = static_cast<float>(k) / static_cast<float>(kSegs);
+                        const float wave = std::sin(animTime * 4.5f + static_cast<float>(l) * 1.4f + u * 5.2f) * 0.06f;
+                        const Vector2 wp = laneBase + dir * (alongStart + u * ribbonLen) + perp * wave;
+                        const Vector2 sp = worldToScreen(wp);
+                        if (k > 0)
+                        {
+                            SDL_SetRenderDrawColor(sdlRenderer, rc.r, rc.g, rc.b, rc.a);
+                            SDL_RenderDrawLine(sdlRenderer, static_cast<int>(prevPt.x), static_cast<int>(prevPt.y), static_cast<int>(sp.x), static_cast<int>(sp.y));
+                            lastDir = sp - prevPt;
+                        }
+                        prevPt = sp;
+                    }
+                    drawArrowHead(prevPt, lastDir, 5.0f, rc);
+                }
+            }
+        }
+        else if (fv->enableBuoyancy)
+        {
+            const int cols = std::clamp(static_cast<int>(w / 1.2f), 2, 8);
+            for (int c = 0; c < cols; ++c)
+            {
+                const float x = minX + w * ((static_cast<float>(c) + 0.5f) / static_cast<float>(cols));
+                for (int r = 0; r < 2; ++r)
+                {
+                    const float phase = std::fmod(animTime * 0.35f + static_cast<float>(r) * 0.5f + static_cast<float>(c) * 0.23f, 1.0f);
+                    const float y = maxY - phase * h;
+                    const float sway = std::sin(animTime * 2.8f + static_cast<float>(c) * 1.7f + phase * 4.0f) * 0.08f;
+                    const float fade = std::sin(phase * 3.14159265f);
+                    SDL_Color uc = col;
+                    uc.a = static_cast<Uint8>(std::clamp(fade * 145.0f, 16.0f, 145.0f));
+                    const Vector2 tip = worldToScreen(Vector2(x + sway, y));
+                    const Vector2 tail = worldToScreen(Vector2(x + sway, std::min(maxY, y + 0.32f)));
+                    SDL_SetRenderDrawColor(sdlRenderer, uc.r, uc.g, uc.b, uc.a);
+                    SDL_RenderDrawLine(sdlRenderer, static_cast<int>(tail.x), static_cast<int>(tail.y), static_cast<int>(tip.x), static_cast<int>(tip.y));
+                    drawArrowHead(tip, tip - tail, 4.5f, uc);
+                }
+            }
+        }
+
+        if (hadClip)
+        {
+            SDL_RenderSetClipRect(sdlRenderer, &oldClip);
+        }
+        else
+        {
+            SDL_RenderSetClipRect(sdlRenderer, nullptr);
+        }
+    }
+
+    // 4. TimeZone: horizontal temporal wave ribbons scrolling at speed proportional to local timeScale
+    for (const PhysicsWorld::TimeZone* tz : world.getTimeZones())
+    {
+        if (tz == nullptr || !tz->enabled)
+        {
+            continue;
+        }
+        const float minX = tz->bounds.min.x;
+        const float maxX = tz->bounds.max.x;
+        const float minY = tz->bounds.min.y;
+        const float maxY = tz->bounds.max.y;
+        const float w = maxX - minX;
+        const float h = maxY - minY;
+        if (w < 0.4f || h < 0.4f)
+        {
+            continue;
+        }
+        const bool slowMo = tz->timeScale < 1.0f;
+        const SDL_Color col = slowMo
+            ? (lightMode ? SDL_Color{ 188, 128, 16, 170 } : SDL_Color{ 246, 194, 82, 160 })
+            : (lightMode ? SDL_Color{ 22, 152, 92, 170 } : SDL_Color{ 72, 229, 154, 160 });
+        const float speed = std::clamp(tz->timeScale * 1.1f, 0.14f, 3.2f);
+        const int rows = std::clamp(static_cast<int>(h / 0.85f), 2, 6);
+        const float amp = slowMo ? 0.11f : 0.06f;
+
+        for (int r = 0; r < rows; ++r)
+        {
+            const float yBase = minY + h * ((static_cast<float>(r) + 0.5f) / static_cast<float>(rows));
+            constexpr int kSegs = 22;
+            Vector2 prevPt{};
+            for (int k = 0; k <= kSegs; ++k)
+            {
+                const float u = static_cast<float>(k) / static_cast<float>(kSegs);
+                const float x = minX + u * w;
+                const float wave = std::sin(u * (slowMo ? 8.0f : 15.0f) - animTime * speed * 3.8f + static_cast<float>(r) * 1.1f) * amp;
+                const Vector2 sp = worldToScreen(Vector2(x, std::clamp(yBase + wave, minY + 0.08f, maxY - 0.08f)));
+                if (k > 0)
+                {
+                    const float pulse = 0.55f + 0.45f * std::sin(u * 6.28318f - animTime * speed * 2.5f);
+                    SDL_Color wc = col;
+                    wc.a = static_cast<Uint8>(std::clamp(pulse * 125.0f, 24.0f, 130.0f));
+                    SDL_SetRenderDrawColor(sdlRenderer, wc.r, wc.g, wc.b, wc.a);
+                    SDL_RenderDrawLine(sdlRenderer, static_cast<int>(prevPt.x), static_cast<int>(prevPt.y), static_cast<int>(sp.x), static_cast<int>(sp.y));
+                }
+                prevPt = sp;
+            }
+            // Scrolling chevron cursor showing flow speed
+            const float markerU = std::fmod(animTime * speed * 0.24f + static_cast<float>(r) * 0.31f, 1.0f);
+            const float mx = minX + markerU * w;
+            const float mWave = std::sin(markerU * (slowMo ? 8.0f : 15.0f) - animTime * speed * 3.8f + static_cast<float>(r) * 1.1f) * amp;
+            const Vector2 tip = worldToScreen(Vector2(mx, std::clamp(yBase + mWave, minY + 0.08f, maxY - 0.08f)));
+            drawArrowHead(tip, Vector2(1.0f, 0.0f), 5.0f, col);
+        }
+    }
+}

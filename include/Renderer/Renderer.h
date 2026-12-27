@@ -241,6 +241,11 @@ public:
         float alphaFactor,
         SDL_Color color
     ) const;
+    void drawFieldStreamlines(
+        const PhysicsWorld& world,
+        float animTime,
+        bool lightMode = false
+    ) const;
     void drawFieldCursor(
         const Vector2& centerWorld,
         float radiusMeters,

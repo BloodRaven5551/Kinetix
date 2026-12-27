@@ -5754,6 +5754,10 @@ int main()
                     renderer.drawTimeZone(*tz, totalAnimSeconds);
                 }
             }
+            if (viewState.showFieldStreamlines)
+            {
+                renderer.drawFieldStreamlines(world, totalAnimSeconds, viewState.lightMode);
+            }
             for (const PhysicsWorld::PortalPair* pp : world.getPortalPairs())
             {
                 if (pp != nullptr)
@@ -8262,6 +8266,10 @@ int main()
                     for (const PhysicsWorld::TimeZone* tz : world.getTimeZones())
                     {
                         if (tz != nullptr) renderer.drawTimeZone(*tz, animTime);
+                    }
+                    if (viewState.showFieldStreamlines)
+                    {
+                        renderer.drawFieldStreamlines(world, animTime, viewState.lightMode);
                     }
                     for (const PhysicsWorld::PortalPair* pp : world.getPortalPairs())
                     {

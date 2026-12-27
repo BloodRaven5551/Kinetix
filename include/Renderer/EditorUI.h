@@ -171,6 +171,7 @@ struct EditorViewState
     std::vector<std::string> customBlueprintNames;
     bool audioEnabled = true;
     bool showSoundRipples = true;
+    bool showFieldStreamlines = true;
     bool audioDeviceAvailable = true;
     float masterVolume = 0.72f;
     std::array<bool, 8> audioEventMuted{};
