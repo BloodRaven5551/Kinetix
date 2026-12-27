@@ -3954,6 +3954,7 @@ void EditorUI::renderActiveMenuDropdown(
             { true },
             { false, "Save Screenshot",  "F12",          false, false, true, 110 },
             { false, "Export Frame Strip","",            false, false, state.replayFrameCount > 1, 111 },
+            { false, "Export Animated GIF","",           false, false, state.replayFrameCount > 1, 112 },
             { true },
             { false, "Capture Snapshot", "F9",           false, false, true, 105 },
             { false, "Rewind Snapshot",  "F10",          false, false, state.hasSnapshot, 106 },
@@ -4158,6 +4159,7 @@ void EditorUI::renderActiveMenuDropdown(
             case 109: actions.quitApplication = true; break;
             case 110: actions.captureScreenshot = true; break;
             case 111: actions.exportReplayStrip = true; break;
+            case 112: actions.exportReplayGif = true; break;
             case 201: actions.undo = true; break;
             case 202: actions.redo = true; break;
             case 203: actions.copySelected = true; break;
@@ -4534,6 +4536,7 @@ void EditorUI::renderCommandPaletteModal(
     addCmd("File", "Export Telemetry CSV", "", "data log spreadsheet orbit speed", true, [&]() { actions.exportCSV = true; });
     addCmd("File", "Save Viewport Screenshot (.bmp)", "F12", "capture image photo png bmp export", true, [&]() { actions.captureScreenshot = true; });
     addCmd("File", "Export Replay Frame Strip (.bmp)", "", "contact sheet gif video frames strip export", state.replayFrameCount > 1, [&]() { actions.exportReplayStrip = true; });
+    addCmd("File", "Export Animated GIF (.gif)", "", "gif animation video clip loop share replay export", state.replayFrameCount > 1, [&]() { actions.exportReplayGif = true; });
     addCmd("File", "Reset Current Preset", "Shift+R", "reload restart", true, [&]() { actions.resetScene = true; });
     addCmd("File", "Clear Arena", "", "empty wipe remove all", true, [&]() { actions.clearScene = true; });
     addCmd("File", "Quit Studio", "Alt+F4", "exit close app", true, [&]() { actions.quitApplication = true; });
@@ -7618,9 +7621,10 @@ EditorActions EditorUI::render(
                 fmtFloat(state.replayCurrentTime, 2) + "s)";
             const int tagW = textRenderer.measureWidth(timeTag, TextStyle::Mono);
             const int exitW = 46;
-            const int stripW = 48;
+            const int stripW = 46;
+            const int gifW = 38;
             const int trackX = rx + 4;
-            const int trackW = std::max(60, (barX + barW - exitW - stripW - tagW - 28) - trackX);
+            const int trackW = std::max(56, (barX + barW - exitW - stripW - gifW - tagW - 34) - trackX);
             const SDL_Rect trackRect{ trackX, barY + 14, trackW, 6 };
             const SDL_Rect scrubHit{ trackX - 4, barY + 4, trackW + 8, 26 };
 
@@ -7659,6 +7663,10 @@ EditorActions EditorUI::render(
             const int tagX = trackX + trackW + 10;
             textRenderer.drawText(tagX, barY + 10, timeTag, lightTheme ? SDL_Color{ 44, 56, 72, 255 } : SDL_Color{ 195, 200, 208, 255 }, TextStyle::Mono);
 
+            if (drawPillButton(sdl, SDL_Rect{ barX + barW - exitW - stripW - gifW - 20, ry, gifW, 24 }, "GIF", false, SDL_Color{ 132, 94, 212, 255 }, true))
+            {
+                actions.exportReplayGif = true;
+            }
             if (drawPillButton(sdl, SDL_Rect{ barX + barW - exitW - stripW - 14, ry, stripW, 24 }, "Strip", false, blue, true))
             {
                 actions.exportReplayStrip = true;

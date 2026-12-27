@@ -369,6 +369,7 @@ struct EditorActions
     bool exitReplay = false;
     bool captureScreenshot = false;
     bool exportReplayStrip = false;
+    bool exportReplayGif = false;
     bool audioSettingsChanged = false;
     int previewSoundEvent = -1;
     int importSoundEvent = -1;

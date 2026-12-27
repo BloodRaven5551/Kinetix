@@ -20,6 +20,7 @@
 #include "Renderer/EditorUI.h"
 #include "Renderer/ABCompareLab.h"
 #include "Renderer/FileDialog.h"
+#include "Renderer/GifWriter.h"
 #include "Renderer/Renderer.h"
 #include "Renderer/SoundEngine.h"
 #include "Renderer/StudioSettings.h"
@@ -8169,6 +8170,74 @@ int main()
                     }
                     SDL_FreeSurface(sheet);
                 }
+                viewState.replayCursor = savedCursor;
+                viewState.isReplaying = savedReplaying;
+                viewState.replayPlaying = savedPlaying;
+                if (savedReplaying)
+                {
+                    recorder.applyFrameToWorld(savedCursor, world);
+                }
+            }
+            if (actions.exportReplayGif && recorder.hasReplay() && recorder.getFrameCount() >= 2)
+            {
+                std::error_code ec;
+                std::filesystem::create_directories("captures", ec);
+                std::ostringstream pathOss;
+                pathOss << "captures/clip_" << std::setw(3) << std::setfill('0') << captureCounter++ << ".gif";
+                const std::string gifPath = pathOss.str();
+
+                const std::size_t savedCursor = viewState.replayCursor;
+                const bool savedReplaying = viewState.isReplaying;
+                const bool savedPlaying = viewState.replayPlaying;
+                const std::size_t totalFrames = recorder.getFrameCount();
+                constexpr int kGifW = 480;
+                constexpr int kGifH = 270;
+                const int outFrames = static_cast<int>(std::min<std::size_t>(36, totalFrames));
+
+                GifWriter writer;
+                if (writer.open(gifPath, kGifW, kGifH))
+                {
+                    SDL_Renderer* sdlR = renderer.getSDLRenderer();
+                    const SDL_Rect srcRect = canvasRect;
+                    SDL_Surface* frameSurf = SDL_CreateRGBSurfaceWithFormat(0, srcRect.w, srcRect.h, 32, SDL_PIXELFORMAT_ARGB8888);
+                    SDL_Surface* scaledSurf = SDL_CreateRGBSurfaceWithFormat(0, kGifW, kGifH, 32, SDL_PIXELFORMAT_ARGB8888);
+                    if (frameSurf != nullptr && scaledSurf != nullptr)
+                    {
+                        for (int fi = 0; fi < outFrames; ++fi)
+                        {
+                            const std::size_t idx = (outFrames <= 1) ? 0 : (static_cast<std::size_t>(fi) * (totalFrames - 1)) / static_cast<std::size_t>(outFrames - 1);
+                            recorder.applyFrameToWorld(idx, world);
+                            if (viewState.lightMode) renderer.beginFrame(236, 241, 247);
+                            else renderer.beginFrame(17, 20, 26);
+                            SDL_RenderSetClipRect(sdlR, &srcRect);
+                            if (viewState.showGrid) renderer.drawWorldGrid(srcRect, 0.5f, 2.0f, viewState.lightMode);
+                            for (const RigidBody& rb : bodies)
+                            {
+                                if (!removedBodies.contains(&rb)) renderer.drawBody(rb);
+                            }
+                            for (const SoftBody& sb : softBodies)
+                            {
+                                if (!removedSoftBodies.contains(&sb)) renderer.drawSoftBody(sb);
+                            }
+                            for (const DistanceJoint* dj : world.getDistanceJoints()) renderer.drawDistanceJoint(*dj);
+                            for (const RevoluteJoint* rj : world.getRevoluteJoints()) renderer.drawRevoluteJoint(*rj);
+                            for (const WeldJoint* wj : world.getWeldJoints()) renderer.drawWeldJoint(*wj);
+                            SDL_RenderSetClipRect(sdlR, nullptr);
+                            SDL_RenderReadPixels(sdlR, &srcRect, SDL_PIXELFORMAT_ARGB8888, frameSurf->pixels, frameSurf->pitch);
+                            SDL_BlitScaled(frameSurf, nullptr, scaledSurf, nullptr);
+                            writer.writeFrameARGB8888(static_cast<const std::uint8_t*>(scaledSurf->pixels), scaledSurf->pitch, 8);
+                        }
+                    }
+                    if (frameSurf != nullptr) SDL_FreeSurface(frameSurf);
+                    if (scaledSurf != nullptr) SDL_FreeSurface(scaledSurf);
+                    writer.close();
+                    setToast("Saved " + gifPath + " (" + std::to_string(outFrames) + " frames)");
+                }
+                else
+                {
+                    setToast("Failed to write GIF clip");
+                }
+
                 viewState.replayCursor = savedCursor;
                 viewState.isReplaying = savedReplaying;
                 viewState.replayPlaying = savedPlaying;
