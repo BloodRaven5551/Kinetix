@@ -29,6 +29,7 @@
           <li><a href="#summary">Progress Summary</a></li>
           <li><a href="#tiers">Tiers 1–4 (13 / 13)</a></li>
           <li><a href="#stage8">Stage 8 Studio UI</a></li>
+          <li><a href="#stages910">Stages 9–10 (12 / 12)</a></li>
           <li><a href="#phase16">Phase 16 (3D Horizon)</a></li>
         </ul>
       </div>
@@ -53,6 +54,7 @@
           <tr><td><strong>Stages 0–7</strong></td><td>Packaging, body types, events, chains, fluids/rockets, JSON/replay, 4-zone workbench, link recoil</td><td><span class="status-pill status-done">DONE</span></td></tr>
           <tr><td><strong>Tiers 1–4 (1–13)</strong></td><td>Kinematics, orbits, fracture, slicing, adhesion, SPH, EM, portals, heat, triggers, IK, VFX</td><td><span class="status-pill status-done">13 / 13 DONE</span></td></tr>
           <tr><td><strong>Stage 8 (UI Suite)</strong></td><td>Showcase labs, Light/Dark + Accent themes, <code>settings.json</code>, Command Palette, Node Graph, Pie, Shelf, Heatmaps, Sparklines &amp; BMP Exports</td><td><span class="status-pill status-done">7 / 7 DONE</span></td></tr>
+          <tr><td><strong>Stages 9–10 (1–12)</strong></td><td>Spatial Audio (<code>miniaudio</code> + <code>stb_vorbis</code>), Ripples, Blueprints, A/B Lab, GIF Export, Streamlines, Onion-Skinning, Impact Cam, Pins &amp; Docs</td><td><span class="status-pill status-done">12 / 12 DONE</span></td></tr>
           <tr><td><strong>Phase 16</strong></td><td>3D Math (<code>Vector3</code>, Quaternions), 3D Inertia, GJK/EPA &amp; 3D Viewport</td><td><span class="status-pill status-plan">PLANNED</span></td></tr>
         </tbody>
       </table>
@@ -109,6 +111,23 @@
           <tr><td><strong>Themes &amp; <code>settings.json</code></strong></td><td>Light/Dark mode, 5 accent swatches, auto-persisted studio preferences</td><td><span class="status-pill status-done">DONE</span></td></tr>
           <tr><td><strong>Heatmaps &amp; Legend</strong></td><td>Live <code>Speed</code>, <code>Temperature</code>, <code>KE</code>, and <code>Sleep/Motion</code> ramps + legend bar</td><td><span class="status-pill status-done">DONE</span></td></tr>
           <tr><td><strong>Sparklines &amp; Exports</strong></td><td>Rolling <code>Spd/Tmp/Alt</code> plots, <kbd>F12</kbd> BMP screenshots &amp; <code>3×2</code> replay contact strips</td><td><span class="status-pill status-done">DONE</span></td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="stages910">Stages 9–10 — Spatial Audio &amp; Standout Studio Suite (12 / 12 Complete)</h2>
+      <table>
+        <thead>
+          <tr><th width="28%">Step</th><th>Highlights</th><th width="14%">Status</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Steps 1–5 · Audio Engine</strong></td><td><code>miniaudio.h</code> + <code>stb_vorbis.c</code>, 8 procedural SFX, <code>.wav/.mp3/.flac/.ogg</code> imports, panning, pitch shift, per-body overrides, acoustic ripples &amp; replay audio</td><td><span class="status-pill status-done">5 / 5 DONE</span></td></tr>
+          <tr><td><strong>Step 6 · Blueprints</strong></td><td>Save contraptions to <code>blueprints/*.json</code> with drag-and-drop, Rename &amp; Delete in <kbd>Ctrl+P</kbd> Shelf</td><td><span class="status-pill status-done">DONE</span></td></tr>
+          <tr><td><strong>Step 7 · A/B Compare Lab</strong></td><td>Dual synchronized arenas (<code>Gravity</code>, <code>Restitution</code>, <code>Friction</code>, <code>CCD</code>, <code>Custom</code>) + delta telemetry</td><td><span class="status-pill status-done">DONE</span></td></tr>
+          <tr><td><strong>Step 8 · GIF Exporter</strong></td><td>Zero-dependency GIF89a + <code>NETSCAPE2.0</code> looping clips &amp; full-scene <code>3×2</code> BMP strips</td><td><span class="status-pill status-done">DONE</span></td></tr>
+          <tr><td><strong>Step 9 · Streamlines</strong></td><td>Animated flow ribbons/arrows for <code>GravityWell</code>, <code>MagneticField</code>, <code>FluidVolume</code> &amp; <code>TimeZone</code></td><td><span class="status-pill status-done">DONE</span></td></tr>
+          <tr><td><strong>Step 10 · Onion &amp; Impact Cam</strong></td><td>Shape-exact pose ghosts + optional <code>0.22×</code> slow-mo, micro shake &amp; focus pulse</td><td><span class="status-pill status-done">DONE</span></td></tr>
+          <tr><td><strong>Step 11 · Experiment Pins</strong></td><td>Draggable callout tags (<code>v, a, KE, T, q, h</code>) with peak-speed markers</td><td><span class="status-pill status-done">DONE</span></td></tr>
+          <tr><td><strong>Step 12 · Verification &amp; Docs</strong></td><td>9/9 CTest suites, headless core audit, showcase visuals, refreshed README/docs/HTML &amp; 3-Tab Manual</td><td><span class="status-pill status-done">DONE</span></td></tr>
         </tbody>
       </table>
 

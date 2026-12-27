@@ -4,7 +4,7 @@
 
 **Engineering milestones for `CustomPhysicsEngine` &amp; `Physics Studio` — Phases 1–15, Stages 0–8, Tiers 1–4 (13/13), and Phase 16 (3D).**
 
-[Back to README](../README.md) · [Architecture](architecture.md) · [Physics &amp; Math](physics-concepts.md) · [Styled HTML Docs](html/roadmap.html)
+[Back to README](../README.md) · [Architecture](architecture.md) · [Physics &amp; Math](physics-concepts.md)
 
 </div>
 
@@ -20,7 +20,7 @@
 | **Stage 7** | Soft-body edge-capsule &amp; ring stabilization, two-sided chain fix, collidable joint links &amp; recoil | **Completed** |
 | **Tiers 1–4 (1–13)** | Kinematics, rocketry/orbits, fracture, slicing, adhesion, SPH, EM, portals, heat, triggers, IK, VFX | **Completed (13/13)** |
 | **Stage 8** | Showcase Labs (`Ctrl+8/9/0`), Light/Dark + Accent theme, `settings.json`, Command Palette, Node Graph, Pie Menu, Prefab Shelf, Heatmaps, Sparklines &amp; BMP Exports | **Completed (7/7)** |
-| **Stages 9–10** | Multi-Format Spatial Audio (`miniaudio` + `stb_vorbis`), Acoustic Ripples, Blueprints, A/B Compare, GIF Export, Streamlines, Onion-Skinning, Impact Cam &amp; Readout Pins | **In Progress (11/12)** |
+| **Stages 9–10** | Multi-Format Spatial Audio (`miniaudio` + `stb_vorbis`), Acoustic Ripples, Blueprints, A/B Compare, GIF Export, Streamlines, Onion-Skinning, Impact Cam &amp; Readout Pins | **Completed (12/12)** |
 | **Phase 16** | 3D Math (`Vector3`, Quaternions), 3D Inertia, GJK/EPA &amp; 3D Viewport | **Planned** |
 
 ---
@@ -113,7 +113,7 @@
 - [x] **Step 9 — Vector Field Streamlines &amp; Flow Visualizer:** Animated streamline ribbons/arrows across `GravityWell`, `MagneticField`, `FluidVolume`, and `TimeZone` fields.
 - [x] **Step 10 — Motion Onion-Skinning &amp; Cinematic Impact Cam:** Fading pose silhouettes behind fast bodies/ragdolls/rockets plus optional brief auto-slow-mo (`0.22×`), micro shake, and focus pulse on massive impacts.
 - [x] **Step 11 — Interactive Experiment Pins &amp; On-Canvas Callouts:** Pinnable live readout tags (`v`, `a`, `KE`, `T`, `q`, altitude) attached to moving bodies with peak markers.
-- [ ] **Step 12 — Final Verification, Packaging &amp; Docs Refresh:** Standalone `scripts/package_release.ps1 -ToDesktop` check, **9/9 CTest suites**, refreshed `README.md` / `docs/` / HTML portal, and updated 3-Tab Manual.
+- [x] **Step 12 — Final Verification, Packaging &amp; Docs Refresh:** 9/9 CTest suites verified, headless core audit clean, showcase visuals &amp; architecture SVG added, refreshed `README.md` / `docs/` / HTML portal, and updated 3-Tab Manual *(ready for `scripts/package_release.ps1 -ToDesktop` whenever requested)*.
 
 ---
 

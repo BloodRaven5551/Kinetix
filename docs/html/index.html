@@ -27,7 +27,8 @@
         <p class="nav-label">On This Page</p>
         <ul class="nav-list">
           <li><a href="#capabilities">Capabilities</a></li>
-          <li><a href="#studio">Studio Tools</a></li>
+          <li><a href="#showcase">Visual Showcase</a></li>
+          <li><a href="#studio">Studio &amp; Audio</a></li>
           <li><a href="#labs">Showcase Labs</a></li>
           <li><a href="#build">Build &amp; Packaging</a></li>
           <li><a href="#shortcuts">Shortcuts</a></li>
@@ -37,21 +38,51 @@
     </aside>
 
     <main class="main">
+      <div class="hero-frame">
+        <img src="../images/hero-banner.jpg" alt="CustomPhysicsEngine &amp; Physics Studio Hero Showcase" />
+      </div>
+
       <header class="page-header">
         <span class="eyebrow">Engineering Reference</span>
         <h1>CustomPhysicsEngine &amp; Physics Studio</h1>
         <p class="lead">
-          A production-style 2D physics engine written from scratch in C++20 — rigid bodies, soft bodies, SPH fluids &amp; chemistry, electromagnetism, portals, thermodynamics, multi-stage rockets, and robotics inside an interactive SDL2 studio.
+          A from-scratch C++20 2D physics engine &amp; interactive SDL2 studio — rigid bodies, soft bodies, SPH fluids &amp; chemistry, electromagnetism, portals, thermodynamics, rocketry, robotics, and multi-format spatial audio.
         </p>
         <div class="badge-row">
           <span class="badge info">C++20</span>
           <span class="badge">CMake + Ninja</span>
           <span class="badge">SDL2</span>
+          <span class="badge info">miniaudio + stb_vorbis</span>
           <span class="badge ok">9 / 9 CTest Passing</span>
-          <span class="badge info">13 / 13 Tiers Done</span>
+          <span class="badge info">12 / 12 Stages 9–10</span>
           <span class="badge">Zero 3rd-Party Physics Deps</span>
         </div>
       </header>
+
+      <h2 id="showcase">Visual Mechanism Showcase</h2>
+      <div class="gallery-grid">
+        <div class="gallery-card">
+          <img src="../images/showcase-sph-chemistry.jpg" alt="Fluid &amp; Chemistry Lab" />
+          <div class="gallery-caption">
+            <strong>Fluid &amp; Chemistry Lab (<kbd>Ctrl+8</kbd>)</strong>
+            Buoyant golden Oil over Water, pouring Sand, glowing Lava, steam evaporation, and explosive barrels.
+          </div>
+        </div>
+        <div class="gallery-card">
+          <img src="../images/showcase-orbit-streamlines.jpg" alt="Orbital Rocketry, Streamlines &amp; Pins" />
+          <div class="gallery-caption">
+            <strong>Orbits, Streamlines &amp; Pins (<kbd>F7</kbd>)</strong>
+            Radial gravity streamlines, Kepler conics, 2-stage rockets with Mach plumes, onion ghosts &amp; telemetry cards.
+          </div>
+        </div>
+        <div class="gallery-card">
+          <img src="../images/showcase-portals-em-nodes.jpg" alt="Portals, EM &amp; Node Graph" />
+          <div class="gallery-caption">
+            <strong>Portals, EM &amp; Node Graph (<kbd>Ctrl+9</kbd>)</strong>
+            Linked portal gates, cyclotron swirl arcs, slow-mo wave zones, impact focus pulses &amp; Bézier wires.
+          </div>
+        </div>
+      </div>
 
       <div class="callout">
         <div class="callout-title">First-Principles Implementation</div>
@@ -78,19 +109,19 @@
         </div>
       </div>
 
-      <h2 id="studio">Interactive Physics Studio UI (Stage 8)</h2>
+      <h2 id="studio">Interactive Studio, Spatial Audio &amp; Visual Instruments (Stages 8–10)</h2>
       <div class="grid-3">
         <div class="card">
-          <h3 class="card-title">Command Palette &amp; Radial Pie</h3>
-          <p>Press <kbd>Ctrl+K</kbd> to fuzzy-search 100+ commands, tools, labs, and settings. Hold or tap <kbd>Z</kbd> for a smooth 8-slice <code>SDL_RenderGeometry</code> tool wheel with a quick-spawn strip.</p>
+          <h3 class="card-title">Multi-Format Spatial Audio</h3>
+          <p>Vendored <code>miniaudio.h</code> + <code>stb_vorbis.c</code> (<code>48 kHz</code>, 32 voices). 8 procedural SFX, <code>.wav/.mp3/.flac/.ogg</code> imports, per-object overrides, stereo panning, slow-mo pitch shift, acoustic ripple rings &amp; synchronized <code>F8</code> replay audio.</p>
         </div>
         <div class="card">
-          <h3 class="card-title">Trigger Node Graph &amp; Shelf</h3>
-          <p>Wire Event → Action nodes visually with animated cubic-Bézier signal pulses and drag-to-rewire pins. Toggle the movable, resizable, scrollable 10-icon Prefab Shelf with <kbd>Ctrl+P</kbd>.</p>
+          <h3 class="card-title">Labs, Blueprints &amp; GIF Export</h3>
+          <p>Save custom contraptions as <strong>Blueprints</strong> in <kbd>Ctrl+P</kbd> Shelf; compare physics side-by-side in the <strong>A/B Lab</strong>; export looping GIF89a clips (<code>captures/clip_NNN.gif</code>) and full-scene <code>3×2</code> BMP strips.</p>
         </div>
         <div class="card">
-          <h3 class="card-title">Themes, Heatmaps &amp; Exports</h3>
-          <p>Dark/Light Mode + 5 accent themes auto-saved in <code>settings.json</code>, shape-exact <code>Speed/Temp/KE/Sleep</code> heatmaps, rolling <code>Spd/Tmp/Alt</code> sparklines, <kbd>F12</kbd> BMP screenshots, and <code>3×2</code> replay contact sheets.</p>
+          <h3 class="card-title">Overlays, Themes &amp; Pins</h3>
+          <p>Animated <strong>Field Streamlines</strong>, shape-exact <strong>Onion-Skinning</strong>, optional <strong>Impact Cam</strong> (<code>0.22×</code> slow-mo), draggable <strong>Experiment Pins</strong> (<code>v/a/KE/T/q/h</code>), <kbd>Ctrl+K</kbd> Palette, Node Graph, Pie Menu (<kbd>Z</kbd>), and Dark/Light + 5 accents.</p>
         </div>
       </div>
 

@@ -4,7 +4,7 @@
 
 **First-principles derivations powering `CustomPhysicsEngine` — rigid dynamics, LCP solver, CCD, joints, soft bodies, SPH fluids &amp; chemistry, electromagnetism, thermodynamics, IK, and orbital mechanics.**
 
-[Back to README](../README.md) · [Architecture](architecture.md) · [Roadmap](roadmap.md) · [Styled HTML Docs](html/physics-concepts.html)
+[Back to README](../README.md) · [Architecture](architecture.md) · [Roadmap](roadmap.md)
 
 </div>
 
@@ -118,6 +118,13 @@ $$\cos\alpha = \frac{L_1^2 + d^2 - L_2^2}{2 L_1 d}, \qquad \cos\beta = \frac{L_1
 
 ---
 
-## 12. Future 3D Horizon (Phase 16)
+## 12. Spatial Audio Acoustics &amp; Animated GIF89a Encoding
+
+- **Equal-Power Stereo Panning &amp; Soft Limiting (`SoundEngine`):** Screen-space horizontal position maps to $p \in [-1, +1]$ and angle $\theta = \frac{\pi}{4}(p + 1)$, yielding gains $g_L = \cos\theta$, $g_R = \sin\theta$ (constant acoustic energy $g_L^2 + g_R^2 = 1$). Overlapping voices sum through a hyperbolic-tangent limiter $y = \tanh(x)$ to prevent digital clipping at up to 32 simultaneous voices, while playback pitch scales smoothly with localized `TimeZone` dilation.
+- **GIF89a Clear-Code LZW Compression (`GifWriter.h`):** Quantizes exported frames onto a deterministic 256-color palette ($6\times 6\times 6$ RGB cube + 40-step grayscale ramp for smooth studio UI backgrounds), applies variable-width 9–12 bit LZW compression (widening code width before assigning entry $2^k$ to stay strictly aligned with standard decoders), and embeds a `NETSCAPE2.0` infinite-loop extension.
+
+---
+
+## 13. Future 3D Horizon (Phase 16)
 
 Generalizes this 2D core to `Vector3`, `Matrix3x3`, unit Quaternions ($\dot{q} = \frac{1}{2}\omega q$), world inertia tensors $I_{\text{world}}^{-1} = R I_{\text{local}}^{-1} R^T$, 3D BVHs, and GJK/EPA + 3D Sutherland–Hodgman clipping manifolds.

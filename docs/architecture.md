@@ -4,22 +4,28 @@
 
 **Layering, module layout, 10-stage simulation pipeline, and Studio Workbench design for `CustomPhysicsEngine` &amp; `Physics Studio`.**
 
-[Back to README](../README.md) · [Physics &amp; Math](physics-concepts.md) · [Roadmap](roadmap.md) · [Styled HTML Docs](html/architecture.html)
+[Back to README](../README.md) · [Physics &amp; Math](physics-concepts.md) · [Roadmap](roadmap.md)
 
 </div>
 
 ---
 
+<p align="center">
+  <img src="images/architecture-pipeline.svg" alt="CustomPhysicsEngine Decoupled Architecture and 9-Stage Pipeline" width="100%" />
+</p>
+
 ## 1. Architectural Layering
 
-The repository strictly separates the **headless C++20 physics engine** (zero SDL dependencies, directly linked by all 9 CTest executables) from the **SDL2 Physics Studio frontend**.
+The repository strictly separates the **headless C++20 physics engine** (zero SDL or audio dependencies, directly linked by all 9 CTest executables) from the **SDL2 Physics Studio frontend** (which also hosts `miniaudio` + `stb_vorbis` spatial audio and exporters).
 
 ```mermaid
 flowchart TB
-    subgraph Frontend["Physics Studio Frontend (SDL2)"]
+    subgraph Frontend["Physics Studio Frontend (SDL2 + Audio)"]
         MAIN["src/main.cpp (Loop, Presets, Hotkeys, Exports)"]
         UI["EditorUI + StudioSettings (Chrome, Palette, Node Graph, Pie, Shelf)"]
-        REN["Renderer + VFXSystem (Shapes, Heatmaps, Particles, Trails)"]
+        REN["Renderer + VFXSystem (Streamlines, Onion, Ripples, Heatmaps)"]
+        AUD["SoundEngine (miniaudio.h + stb_vorbis.c, 32 voices)"]
+        LAB["ABCompareLab · ExperimentPins · GifWriter"]
         IO["FileDialog + TextRenderer + BitmapFont"]
     end
 
@@ -64,7 +70,10 @@ CustomPhysicsEngine/
 ├── settings.json                  # Persisted UI theme, accent, heatmap &amp; solver prefs
 ├── scripts/
 │   └── package_release.ps1        # Standalone Windows Release EXE &amp; ZIP packager
-├── captures/                      # Output folder for F12 BMP shots &amp; replay strips
+├── captures/                      # Output folder for F12 BMP shots, strips &amp; GIF clips
+├── blueprints/                    # User-saved Physics Blueprints (*.json)
+├── third_party/                   # miniaudio.h &amp; stb_vorbis.c (Studio target only)
+├── docs/images/                   # Showcase banners, mechanism art &amp; architecture SVG
 │
 ├── include/
 │   ├── Math/
@@ -83,16 +92,17 @@ CustomPhysicsEngine/
 │   │   ├── SoftBody.h             SPHFluid.h            WeldJoint.h
 │   │   └── WheelJoint.h
 │   └── Renderer/
-│       ├── BitmapFont.h           EditorUI.h            FileDialog.h
-│       ├── Renderer.h             StudioSettings.h      TextRenderer.h
-│       └── VFXSystem.h
+│       ├── ABCompareLab.h         BitmapFont.h          EditorUI.h
+│       ├── ExperimentPins.h       FileDialog.h          GifWriter.h
+│       ├── Renderer.h             SoundEngine.h         StudioSettings.h
+│       ├── TextRenderer.h         VFXSystem.h
 │
 ├── src/
 │   ├── main.cpp
 │   ├── Math/          (Vector2.cpp)
 │   ├── Collision/     (10 implementation units matching Collision headers)
 │   ├── Physics/       (16 implementation units incl. SPHFluid &amp; PhysicsAssembler)
-│   └── Renderer/      (EditorUI, FileDialog, Renderer, TextRenderer, VFXSystem)
+│   └── Renderer/      (EditorUI, FileDialog, Renderer, SoundEngine, TextRenderer, VFXSystem)
 │
 ├── tests/             (9 independent CTest executables)
 └── docs/              (architecture.md, physics-concepts.md, roadmap.md, html/)
@@ -154,9 +164,19 @@ CustomPhysicsEngine/
       <td>Zero-dependency JSON round-trip scene persistence, auto-saved UI/solver preferences (<code>settings.json</code>), 180-sample energy oscilloscope, and 600-frame replay buffer.</td>
     </tr>
     <tr>
+      <td><strong>Spatial Audio &amp; Ripples</strong></td>
+      <td><code>SoundEngine</code>, <code>AcousticRippleFX</code></td>
+      <td>Vendored <code>miniaudio.h</code> + <code>stb_vorbis.c</code> (<code>48 kHz</code> stereo, 32 voices, <code>tanh</code> limiter). 8 built-in procedural SFX, <code>.wav/.mp3/.flac/.ogg</code> imports, per-body overrides, equal-power panning, slow-mo pitch shifting, and expanding acoustic ripple rings.</td>
+    </tr>
+    <tr>
+      <td><strong>Labs, Pins &amp; Exporters</strong></td>
+      <td><code>ABCompareLab</code>, <code>ExperimentPins</code>, <code>GifWriter</code></td>
+      <td>Synchronized split-screen dual arenas (<code>Gravity</code>, <code>Restitution</code>, <code>Friction</code>, <code>CCD</code>, <code>Custom</code>); draggable live telemetry callouts (<code>v, a, KE, T, q, h</code> + peak markers); zero-dependency GIF89a + <code>NETSCAPE2.0</code> looping clip exporter and <code>3×2</code> full-scene BMP frame strips.</td>
+    </tr>
+    <tr>
       <td><strong>Studio UI &amp; Renderer</strong></td>
       <td><code>Renderer</code>, <code>EditorUI</code>, <code>TextRenderer</code>, <code>FileDialog</code></td>
-      <td>Light/Dark + 5-color Accent chrome, Command Palette (<code>Ctrl+K</code>), Trigger Node Graph, Radial Pie Menu (<code>Z</code>), movable/resizable/scrollable Prefab Shelf (<code>Ctrl+P</code>), Heatmaps, Sparklines, 3-tab Manual, and BMP screenshot/strip capture.</td>
+      <td>Light/Dark + 5-color Accent chrome, Command Palette (<code>Ctrl+K</code>), Trigger Node Graph, Radial Pie Menu (<code>Z</code>), movable/resizable/scrollable Prefab &amp; Blueprint Shelf (<code>Ctrl+P</code>), Field Streamlines, Motion Onion-Skinning, Cinematic Impact Cam, Heatmaps, Sparklines, and 3-tab Manual.</td>
     </tr>
   </tbody>
 </table>

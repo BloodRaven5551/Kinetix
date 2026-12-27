@@ -44,6 +44,9 @@
       </header>
 
       <h2 id="layering">1. Architectural Layering</h2>
+      <div class="hero-frame">
+        <img src="../images/architecture-pipeline.svg" alt="CustomPhysicsEngine Decoupled Architecture and 9-Stage Pipeline" />
+      </div>
       <div class="grid-2">
         <div class="card">
           <h3 class="card-title">Headless Physics Core</h3>
@@ -57,10 +60,10 @@
         <div class="card">
           <h3 class="card-title">Physics Studio Frontend (SDL2)</h3>
           <ul>
-            <li><code>Renderer</code>: Shapes, joints, fluids, EM/portals/time zones, heatmaps, and blueprint world grid (Dark &amp; Light).</li>
-            <li><code>EditorUI</code>: Command Palette (<kbd>Ctrl+K</kbd>), Trigger Node Graph, Radial Pie (<kbd>Z</kbd>), Prefab Shelf (<kbd>Ctrl+P</kbd>), Sparklines, Heatmap Legend, and 3-tab Manual.</li>
-            <li><code>VFXSystem</code> &amp; <code>StudioSettings</code>: Pooled particles/trails, CSV telemetry export, and auto-saved <code>settings.json</code>.</li>
-            <li><code>FileDialog</code> &amp; <code>TextRenderer</code>: Native OS dialogs and crisp bitmap font rendering.</li>
+            <li><code>Renderer</code>: Shapes, joints, fluids, EM/portals/time zones, Field Streamlines, Onion-Skinning, Impact Cam, ripples, heatmaps &amp; grid (Dark &amp; Light).</li>
+            <li><code>SoundEngine</code>: Vendored <code>miniaudio.h</code> + <code>stb_vorbis.c</code> (<code>48 kHz</code>, 32 voices, 8 procedural SFX + <code>.wav/.mp3/.flac/.ogg</code> imports, panning, pitch shift).</li>
+            <li><code>ABCompareLab</code>, <code>ExperimentPins</code> &amp; <code>GifWriter</code>: Dual split-screen arenas, draggable telemetry callouts, GIF89a looping clips &amp; BMP strips.</li>
+            <li><code>EditorUI</code> &amp; <code>StudioSettings</code>: Command Palette (<kbd>Ctrl+K</kbd>), Trigger Node Graph, Radial Pie (<kbd>Z</kbd>), Prefab/Blueprint Shelf (<kbd>Ctrl+P</kbd>), Sparklines, Manual &amp; <code>settings.json</code>.</li>
           </ul>
         </div>
       </div>

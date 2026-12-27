@@ -231,3 +231,5 @@
 16248	17567	8200877562913180	CustomPhysicsEngine.exe	cf1b1fd7c6f539e0
 50	33423	8200883976907192	CMakeFiles/CustomPhysicsEngine.dir/src/main.cpp.obj	acb880f49559a316
 33424	35615	8200884310802186	CustomPhysicsEngine.exe	cf1b1fd7c6f539e0
+76	27237	8200917743477206	CMakeFiles/CustomPhysicsEngine.dir/src/Renderer/EditorUI.cpp.obj	735650464e3a798e
+27239	29651	8200918015047413	CustomPhysicsEngine.exe	cf1b1fd7c6f539e0

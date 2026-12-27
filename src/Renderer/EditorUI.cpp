@@ -4448,6 +4448,9 @@ void EditorUI::renderHelpOverlayModal(
         y += 21;
         drawRow(lx, y, "Shift + R", "Reset Current Preset");
         drawRow(col2X, y, "F9 / F10 / F11", "Save / Rewind Snap / Fullscreen");
+        y += 21;
+        drawRow(lx, y, "Ctrl + K  |  Z", "Command Palette | Pie Menu");
+        drawRow(col2X, y, "Ctrl + P  |  F12", "Prefab Shelf | BMP Screenshot");
     }
     else if (helpOverlayPage == 1)
     {
@@ -4477,8 +4480,10 @@ void EditorUI::renderHelpOverlayModal(
                  "O(N) spatial-hash 2D SPH (Water, golden Oil, dense crimson-yellow Lava, granular Sand) with 2-way rigid/bowl coupling, Oil-on-Water immiscible layering, Water+Lava white steam evaporation, Oil+Lava ignition & quantity-based fire dousing.");
         drawFeat(col2X, ry, "Fields, Portals & Thermodynamics",
                  "FluidVolume buoyancy/wind; Radial GravityWells + Kepler orbit conics; Electric Charge q, Coulomb 1/r^2 & Lorentz B-fields; Linked PortalPairs & slow-mo/fast-fwd TimeZones; Frictional/aero/exhaust/Lava heating, fire spread & chain-reaction barrels.");
+        drawFeat(col2X, ry, "Spatial Audio, Labs & Exporters",
+                 "miniaudio + stb_vorbis spatial SFX (8 procedural + .wav/.mp3/.flac/.ogg imports, per-body overrides, panning, acoustic ripples); Blueprints in Ctrl+P Shelf; A/B Split-Screen Lab; Replay Audio, GIF89a & 3x2 BMP strip exports.");
         drawFeat(col2X, ry, "Studio, Logic & VFX Polish",
-                 "No-code TriggerRules & Play Mode (WASD/Arrows/Space/E); Multi-layer VFX (plumes, shock diamonds, sparks, dust, steam), speed-tinted trails, Camera Lock-On, Light/Dark theme, 50-step Undo/Redo, JSON save/load, Replay scrubber & CSV export.");
+                 "Command Palette (Ctrl+K), Node Graph, Radial Pie (Z), Field Streamlines, Onion-Skinning, Impact Cam (0.22x slow-mo), Experiment Pins (v/a/KE/T/q/h), Light/Dark + Accent themes, 50-step Undo/Redo, JSON I/O & CSV export.");
     }
     else
     {
@@ -4507,6 +4512,8 @@ void EditorUI::renderHelpOverlayModal(
                     "High-energy impacts, fast sliding, exhaust plumes, blasts, and Lava heat bodies past ignition. Burning barrels count down fuses before unleashing radial shockwaves and cascading heat.");
         drawConcept("2-Bone Inverse Kinematics & Trigger Wiring",
                     "Analytical law-of-cosines IK drives motorized Robotic Arm joints to track targets physically. TriggerRules link sensors, impacts, timers, and Play-Mode keys directly to physics actuators.");
+        drawConcept("Spatial Audio, Replay & GIF89a Encoding",
+                    "Equal-power stereo panning (cos/sin) with tanh limiting mixes up to 32 voices across 8 procedural SFX or imported .wav/.mp3/.flac/.ogg files, recorded in sync for F8 replay and exported alongside GIF89a clips.");
     }
 
     if (canDismissOnClickOutside && mouseJustPressed && !isInside(helpModalRect, mouseX, mouseY))
