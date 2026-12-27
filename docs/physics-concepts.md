@@ -2,7 +2,7 @@
 
 # Physics &amp; Mathematical Concepts
 
-**First-principles derivations powering `CustomPhysicsEngine` — rigid dynamics, LCP solver, CCD, joints, soft bodies, SPH fluids &amp; chemistry, electromagnetism, thermodynamics, IK, and orbital mechanics.**
+**First-principles derivations powering `Kinetix` — rigid dynamics, LCP solver, CCD, joints, soft bodies, SPH fluids &amp; chemistry, electromagnetism, thermodynamics, IK, and orbital mechanics.**
 
 [Back to README](../README.md) · [Architecture](architecture.md) · [Roadmap](roadmap.md)
 

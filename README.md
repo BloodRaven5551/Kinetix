@@ -59,7 +59,7 @@
   <thead>
     <tr>
       <th width="50%">Physics Core &amp; Simulation Systems</th>
-      <th width="50%">Physics Studio, Audio &amp; Engineering Tools</th>
+      <th width="50%">Kinetix UI, Audio &amp; Engineering Tools</th>
     </tr>
   </thead>
   <tbody>
@@ -94,7 +94,7 @@
 ## Architecture &amp; Fixed-Timestep Pipeline
 
 <p align="center">
-  <img src="docs/images/architecture-pipeline.svg" alt="CustomPhysicsEngine Decoupled Architecture and 9-Stage Pipeline" width="100%" />
+  <img src="docs/images/architecture-pipeline.svg" alt="Kinetix Decoupled Architecture and 9-Stage Pipeline" width="100%" />
 </p>
 
 See **[docs/architecture.md](docs/architecture.md)** for the full class layering, file inventory, 10-stage `PhysicsWorld::update` specification, and Studio UI chrome layout, and **[docs/physics-concepts.md](docs/physics-concepts.md)** for complete mathematical derivations.
@@ -137,7 +137,7 @@ cmake --build build
 # 3. Run all 9 CTest suites
 ctest --test-dir build --output-on-failure
 
-# 4. Launch Physics Studio
+# 4. Launch Kinetix
 .\build\CustomPhysicsEngine.exe
 ```
 
@@ -185,7 +185,7 @@ powershell -ExecutionPolicy Bypass -File scripts\package_release.ps1 -ToDesktop
 ## Repository Structure
 
 ```text
-CustomPhysicsEngine/
+Kinetix/
 ├── CMakeLists.txt
 ├── LICENSE
 ├── settings.json               # Auto-saved UI theme, accent, audio &amp; overlay prefs

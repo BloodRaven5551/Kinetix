@@ -2,7 +2,7 @@
 
 # System Architecture
 
-**Layering, module layout, 10-stage simulation pipeline, and Studio Workbench design for `CustomPhysicsEngine` &amp; `Physics Studio`.**
+**Layering, module layout, 10-stage simulation pipeline, and Studio Workbench design for `Kinetix`.**
 
 [Back to README](../README.md) · [Physics &amp; Math](physics-concepts.md) · [Roadmap](roadmap.md)
 
@@ -11,16 +11,16 @@
 ---
 
 <p align="center">
-  <img src="images/architecture-pipeline.svg" alt="CustomPhysicsEngine Decoupled Architecture and 9-Stage Pipeline" width="100%" />
+  <img src="images/architecture-pipeline.svg" alt="Kinetix Decoupled Architecture and 9-Stage Pipeline" width="100%" />
 </p>
 
 ## 1. Architectural Layering
 
-The repository strictly separates the **headless C++20 physics engine** (zero SDL or audio dependencies, directly linked by all 9 CTest executables) from the **SDL2 Physics Studio frontend** (which also hosts `miniaudio` + `stb_vorbis` spatial audio and exporters).
+The repository strictly separates the **headless C++20 physics engine** (zero SDL or audio dependencies, directly linked by all 9 CTest executables) from the **SDL2 Kinetix frontend** (which also hosts `miniaudio` + `stb_vorbis` spatial audio and exporters).
 
 ```mermaid
 flowchart TB
-    subgraph Frontend["Physics Studio Frontend (SDL2 + Audio)"]
+    subgraph Frontend["Kinetix Frontend (SDL2 + Audio)"]
         MAIN["src/main.cpp (Loop, Presets, Hotkeys, Exports)"]
         UI["EditorUI + StudioSettings (Chrome, Palette, Node Graph, Pie, Shelf)"]
         REN["Renderer + VFXSystem (Streamlines, Onion, Ripples, Heatmaps)"]
@@ -64,7 +64,7 @@ flowchart TB
 <summary><strong>Click to expand complete directory &amp; module inventory</strong></summary>
 
 ```text
-CustomPhysicsEngine/
+Kinetix/
 ├── CMakeLists.txt
 ├── LICENSE
 ├── settings.json                  # Persisted UI theme, accent, heatmap &amp; solver prefs

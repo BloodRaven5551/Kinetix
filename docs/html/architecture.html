@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CustomPhysicsEngine — System Architecture</title>
+  <title>Kinetix — System Architecture</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="layout">
     <aside class="sidebar">
       <div class="brand">
-        <p class="brand-title">CustomPhysicsEngine</p>
+        <p class="brand-title">Kinetix</p>
         <p class="brand-sub">C++20 2D Physics &amp; Studio</p>
         <button class="theme-btn" id="themeToggle" type="button">Switch to Light Mode</button>
       </div>
@@ -39,13 +39,13 @@
         <span class="eyebrow">Architecture</span>
         <h1>System Architecture</h1>
         <p class="lead">
-          Strict decoupling between the headless C++20 physics engine (zero SDL dependencies) and the interactive SDL2 Physics Studio frontend.
+          Strict decoupling between the headless C++20 physics engine (zero SDL dependencies) and the interactive SDL2 Kinetix frontend.
         </p>
       </header>
 
       <h2 id="layering">1. Architectural Layering</h2>
       <div class="hero-frame">
-        <img src="../images/architecture-pipeline.svg" alt="CustomPhysicsEngine Decoupled Architecture and 9-Stage Pipeline" />
+        <img src="../images/architecture-pipeline.svg" alt="Kinetix Decoupled Architecture and 9-Stage Pipeline" />
       </div>
       <div class="grid-2">
         <div class="card">
@@ -58,7 +58,7 @@
           </ul>
         </div>
         <div class="card">
-          <h3 class="card-title">Physics Studio Frontend (SDL2)</h3>
+          <h3 class="card-title">Kinetix Frontend (SDL2)</h3>
           <ul>
             <li><code>Renderer</code>: Shapes, joints, fluids, EM/portals/time zones, Field Streamlines, Onion-Skinning, Impact Cam, ripples, heatmaps &amp; grid (Dark &amp; Light).</li>
             <li><code>SoundEngine</code>: Vendored <code>miniaudio.h</code> + <code>stb_vorbis.c</code> (<code>48 kHz</code>, 32 voices, 8 procedural SFX + <code>.wav/.mp3/.flac/.ogg</code> imports, panning, pitch shift).</li>

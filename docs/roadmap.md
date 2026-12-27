@@ -2,7 +2,7 @@
 
 # Development Roadmap
 
-**Engineering milestones for `CustomPhysicsEngine` &amp; `Physics Studio` — Phases 1–15, Stages 0–8, Tiers 1–4 (13/13), and Phase 16 (3D).**
+**Engineering milestones for `Kinetix` — Phases 1–15, Stages 0–8, Tiers 1–4 (13/13), and Phase 16 (3D).**
 
 [Back to README](../README.md) · [Architecture](architecture.md) · [Physics &amp; Math](physics-concepts.md)
 
