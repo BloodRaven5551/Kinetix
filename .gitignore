@@ -3,6 +3,13 @@ build/
 build-release/
 dist/
 *.zip
+*.exe
+
+# Local runtime outputs and user preferences
+captures/
+blueprints/
+settings.json
+telemetry_export.csv
 
 # IDE and local files
 .vscode/
