@@ -44,7 +44,10 @@
 
       <header class="page-header">
         <span class="eyebrow">Engineering Reference</span>
-        <h1>CustomPhysicsEngine &amp; Physics Studio</h1>
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px;">
+          <img src="../images/kinetix-logo.png" alt="Kinetix Logo" width="52" height="52" style="border-radius:12px;" />
+          <h1 style="margin:0;">Kinetix</h1>
+        </div>
         <p class="lead">
           A from-scratch C++20 2D physics engine &amp; interactive SDL2 studio — rigid bodies, soft bodies, SPH fluids &amp; chemistry, electromagnetism, portals, thermodynamics, rocketry, robotics, and multi-format spatial audio.
         </p>
@@ -152,7 +155,7 @@ ctest --test-dir build --output-on-failure
 
 # Launch Physics Studio
 .\build\CustomPhysicsEngine.exe</code></pre>
-      <p>Package a standalone single-file GUI executable (<code>dist\CustomPhysicsStudio.exe</code> + ZIP) with statically linked runtime and SDL2 libraries:</p>
+      <p>Package a standalone single-file GUI executable (<code>dist\Kinetix.exe</code> + ZIP) with embedded Kinetix icon and statically linked runtime/SDL2 libraries:</p>
       <pre><code>powershell -ExecutionPolicy Bypass -File scripts\package_release.ps1 -ToDesktop</code></pre>
 
       <h2 id="shortcuts">Controls &amp; Keyboard Shortcuts</h2>

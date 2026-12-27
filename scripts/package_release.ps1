@@ -43,8 +43,8 @@ try {
     $objdump = Join-Path $MsysBin "objdump.exe"
 
     if ($singleExeMode) {
-        Write-Host "[4/5] Producing single standalone CustomPhysicsStudio.exe..." -ForegroundColor Cyan
-        $singleOut = Join-Path $distRoot "CustomPhysicsStudio.exe"
+        Write-Host "[4/5] Producing single standalone Kinetix.exe..." -ForegroundColor Cyan
+        $singleOut = Join-Path $distRoot "Kinetix.exe"
         Copy-Item $exeSource $singleOut -Force
         if (Test-Path $stripTool) {
             & $stripTool --strip-unneeded $singleOut
@@ -52,7 +52,7 @@ try {
 
         if ($ToDesktop) {
             $desktopDir = [Environment]::GetFolderPath("Desktop")
-            $desktopExe = Join-Path $desktopDir "CustomPhysicsStudio.exe"
+            $desktopExe = Join-Path $desktopDir "Kinetix.exe"
             Copy-Item $singleOut $desktopExe -Force
             Write-Host "  Copied standalone EXE to Desktop: $desktopExe" -ForegroundColor Green
         }
@@ -68,12 +68,12 @@ try {
             }
         }
 
-        $zipPath = Join-Path $distRoot "CustomPhysicsStudio-win64.zip"
+        $zipPath = Join-Path $distRoot "Kinetix-win64.zip"
         $stageDir = Join-Path $distRoot "_stage_zip"
         if (Test-Path $stageDir) { Remove-Item $stageDir -Recurse -Force }
         if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
         New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
-        Copy-Item $singleOut (Join-Path $stageDir "CustomPhysicsStudio.exe") -Force
+        Copy-Item $singleOut (Join-Path $stageDir "Kinetix.exe") -Force
 
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [System.IO.Compression.ZipFile]::CreateFromDirectory(
@@ -91,8 +91,8 @@ try {
     }
     else {
         Write-Host "[4/5] Assembling bundled distribution folder..." -ForegroundColor Cyan
-        $distDir = Join-Path $distRoot "CustomPhysicsStudio"
-        $zipPath = Join-Path $distRoot "CustomPhysicsStudio-win64.zip"
+        $distDir = Join-Path $distRoot "Kinetix"
+        $zipPath = Join-Path $distRoot "Kinetix-win64.zip"
         if (Test-Path $distDir) { Remove-Item $distDir -Recurse -Force }
         if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
         New-Item -ItemType Directory -Path $distDir -Force | Out-Null

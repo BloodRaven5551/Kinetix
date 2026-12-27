@@ -2258,12 +2258,16 @@ int main()
         };
 
         std::string saveErr;
-        assert(SceneSerializer::saveToFile("test_scene_roundtrip.json", srcWorld, tags, &saveErr));
+        const bool savedOk = SceneSerializer::saveToFile("test_scene_roundtrip.json", srcWorld, tags, &saveErr);
+        assert(savedOk);
+        (void)savedOk;
 
         PhysicsWorld dstWorld;
         SerializedSceneData dstData;
         std::string loadErr;
-        assert(SceneSerializer::loadFromFile("test_scene_roundtrip.json", dstWorld, dstData, nullptr, &loadErr));
+        const bool loadedOk = SceneSerializer::loadFromFile("test_scene_roundtrip.json", dstWorld, dstData, nullptr, &loadErr);
+        assert(loadedOk);
+        (void)loadedOk;
 
         // Verify structural & property round-trip fidelity
         assert(nearlyEqual(dstWorld.getGravity().y, 9.8f));
@@ -2342,12 +2346,16 @@ int main()
         const Vector2 finalPos = ball.getPosition();
 
         // Scrub back to t = 0 and verify exact initial coordinates
-        assert(recorder.applyFrameToWorld(0, recWorld));
+        const bool applied0 = recorder.applyFrameToWorld(0, recWorld);
+        assert(applied0);
+        (void)applied0;
         assert(nearlyEqual(ball.getPosition().y, 2.0f));
         assert(nearlyEqual(ball.getVelocity().y, 0.0f));
 
         // Scrub forward to end of replay and verify exact match
-        assert(recorder.applyFrameToWorld(60, recWorld));
+        const bool applied60 = recorder.applyFrameToWorld(60, recWorld);
+        assert(applied60);
+        (void)applied60;
         assert(nearlyEqual(ball.getPosition().y, finalPos.y));
     }
 
@@ -3875,7 +3883,9 @@ int main()
         fracEm.addBody(chargedBlock);
         fracEm.queueFracture(chargedBlock, Vector2(0.0f, 0.0f), Vector2(1.0f, 0.0f), 20.0f);
         std::vector<PhysicsWorld::FractureResult> fracResults;
-        assert(fracEm.processPendingFractures(fracStorage, &fracResults) == 1);
+        const std::size_t fracCount = fracEm.processPendingFractures(fracStorage, &fracResults);
+        assert(fracCount == 1);
+        (void)fracCount;
         float totalCharge = 0.0f;
         for (const RigidBody* sh : fracResults[0].shards)
         {

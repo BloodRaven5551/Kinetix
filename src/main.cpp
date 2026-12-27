@@ -1445,7 +1445,7 @@ int main()
     try
     {
         Renderer renderer(
-            "Custom Physics Engine - Studio Workbench",
+            "Kinetix",
             EditorUI::kDefaultWindowWidth,
             EditorUI::kDefaultWindowHeight,
             46.0f

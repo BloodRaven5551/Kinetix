@@ -71,6 +71,8 @@ else()
 endif()
 
 if(WIN32)
+    enable_language(RC)
+    target_sources(CustomPhysicsEngine PRIVATE assets/kinetix.rc)
     target_link_libraries(CustomPhysicsEngine
         PRIVATE gdi32 comdlg32 ole32 winmm
     )

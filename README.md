@@ -1,10 +1,12 @@
 <div align="center">
 
-<img src="docs/images/hero-banner.jpg" alt="CustomPhysicsEngine &amp; Physics Studio — 2D Physics Laboratory Showcase" width="100%" />
+<img src="docs/images/kinetix-logo.png" alt="Kinetix Logo" width="84" height="84" />
 
-# CustomPhysicsEngine &amp; Physics Studio
+# Kinetix
 
-**A from-scratch C++20 2D physics engine &amp; interactive SDL2 studio — rigid bodies, soft bodies, SPH fluids &amp; chemistry, electromagnetism, portals, thermodynamics, rocketry, robotics, and multi-format spatial audio.**
+**A from-scratch C++20 2D physics engine &amp; interactive SDL2 sandbox — rigid bodies, soft bodies, SPH fluids &amp; chemistry, electromagnetism, portals, thermodynamics, rocketry, robotics, and multi-format spatial audio.**
+
+<img src="docs/images/hero-banner.jpg" alt="Kinetix — 2D Physics Engine Showcase" width="100%" />
 
 <p>
   <img src="https://img.shields.io/badge/C%2B%2B-20-3b82f6?style=flat-square" alt="C++20" />
@@ -141,7 +143,7 @@ ctest --test-dir build --output-on-failure
 
 ### Build a Standalone Single-File Release `.exe`
 
-Compiles a self-contained, GUI-only Windows executable (`dist\CustomPhysicsStudio.exe` + `dist\CustomPhysicsStudio-win64.zip`) with statically linked runtime &amp; SDL2 libraries and verifies zero external MSYS2 DLL dependencies:
+Compiles a self-contained, GUI-only Windows executable (`dist\Kinetix.exe` + `dist\Kinetix-win64.zip`) with statically linked runtime &amp; SDL2 libraries, embedded **Kinetix** hex emblem icon, and zero external MSYS2 DLL dependencies:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\package_release.ps1 -ToDesktop
