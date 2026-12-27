@@ -172,6 +172,8 @@ struct EditorViewState
     bool audioEnabled = true;
     bool showSoundRipples = true;
     bool showFieldStreamlines = true;
+    bool showOnionSkin = false;
+    bool cinematicImpactCam = false;
     bool audioDeviceAvailable = true;
     float masterVolume = 0.72f;
     std::array<bool, 8> audioEventMuted{};

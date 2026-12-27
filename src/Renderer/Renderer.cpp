@@ -3851,3 +3851,232 @@ void Renderer::drawFieldStreamlines(
         }
     }
 }
+
+void Renderer::drawOnionGhost(
+    const RigidBody& body,
+    const Vector2& ghostPos,
+    float ghostRot,
+    float alphaFactor,
+    bool lightMode
+) const
+{
+    if (sdlRenderer == nullptr || alphaFactor <= 0.01f)
+    {
+        return;
+    }
+    const float a = std::clamp(alphaFactor, 0.0f, 1.0f);
+    const SDL_Color stroke = lightMode
+        ? SDL_Color{ 24, 118, 186, static_cast<Uint8>(a * 175.0f) }
+        : SDL_Color{ 92, 212, 255, static_cast<Uint8>(a * 170.0f) };
+    const SDL_Color fill = lightMode
+        ? SDL_Color{ 36, 134, 206, static_cast<Uint8>(a * 48.0f) }
+        : SDL_Color{ 76, 192, 248, static_cast<Uint8>(a * 42.0f) };
+
+    SDL_SetRenderDrawBlendMode(sdlRenderer, SDL_BLENDMODE_BLEND);
+
+    auto drawClosedPoly = [&](const std::vector<Vector2>& worldPts)
+    {
+        if (worldPts.size() < 2)
+        {
+            return;
+        }
+        std::vector<SDL_Vertex> verts;
+        const Vector2 centerScr = worldToScreen(ghostPos);
+        verts.reserve(worldPts.size());
+        SDL_FPoint cPt{ centerScr.x, centerScr.y };
+        for (const Vector2& wp : worldPts)
+        {
+            const Vector2 sp = worldToScreen(wp);
+            verts.push_back(SDL_Vertex{ SDL_FPoint{ sp.x, sp.y }, fill, SDL_FPoint{ 0.0f, 0.0f } });
+        }
+        if (worldPts.size() >= 3)
+        {
+            std::vector<SDL_Vertex> fanVerts;
+            fanVerts.reserve(worldPts.size() * 3);
+            for (std::size_t i = 0; i < worldPts.size(); ++i)
+            {
+                const std::size_t j = (i + 1) % worldPts.size();
+                fanVerts.push_back(SDL_Vertex{ cPt, fill, SDL_FPoint{ 0.0f, 0.0f } });
+                fanVerts.push_back(verts[i]);
+                fanVerts.push_back(verts[j]);
+            }
+            SDL_RenderGeometry(sdlRenderer, nullptr, fanVerts.data(), static_cast<int>(fanVerts.size()), nullptr, 0);
+        }
+        SDL_SetRenderDrawColor(sdlRenderer, stroke.r, stroke.g, stroke.b, stroke.a);
+        for (std::size_t i = 0; i < worldPts.size(); ++i)
+        {
+            const std::size_t j = (i + 1) % worldPts.size();
+            SDL_RenderDrawLine(
+                sdlRenderer,
+                static_cast<int>(verts[i].position.x),
+                static_cast<int>(verts[i].position.y),
+                static_cast<int>(verts[j].position.x),
+                static_cast<int>(verts[j].position.y)
+            );
+        }
+    };
+
+    switch (body.getColliderType())
+    {
+    case ColliderType::Circle:
+    {
+        const float r = body.getCollider().getRadius();
+        std::vector<Vector2> pts;
+        pts.reserve(20);
+        for (int i = 0; i < 20; ++i)
+        {
+            const float ang = (kTwoPi * static_cast<float>(i)) / 20.0f;
+            pts.push_back(ghostPos + Vector2(std::cos(ang), std::sin(ang)) * r);
+        }
+        drawClosedPoly(pts);
+        // Orientation spoke showing spin across ghost frames
+        const Vector2 cScr = worldToScreen(ghostPos);
+        const Vector2 tipScr = worldToScreen(ghostPos + Vector2(std::cos(ghostRot), std::sin(ghostRot)) * r);
+        SDL_SetRenderDrawColor(sdlRenderer, stroke.r, stroke.g, stroke.b, stroke.a);
+        SDL_RenderDrawLine(sdlRenderer, static_cast<int>(cScr.x), static_cast<int>(cScr.y), static_cast<int>(tipScr.x), static_cast<int>(tipScr.y));
+        break;
+    }
+    case ColliderType::AABB:
+    {
+        const float hw = body.getAABBCollider().getHalfWidth();
+        const float hh = body.getAABBCollider().getHalfHeight();
+        drawClosedPoly({
+            Vector2(ghostPos.x - hw, ghostPos.y - hh),
+            Vector2(ghostPos.x + hw, ghostPos.y - hh),
+            Vector2(ghostPos.x + hw, ghostPos.y + hh),
+            Vector2(ghostPos.x - hw, ghostPos.y + hh)
+        });
+        break;
+    }
+    case ColliderType::OBB:
+    {
+        const float hw = body.getOBBCollider().getHalfWidth();
+        const float hh = body.getOBBCollider().getHalfHeight();
+        const float c = std::cos(ghostRot);
+        const float s = std::sin(ghostRot);
+        auto rot = [&](float lx, float ly) { return Vector2(ghostPos.x + lx * c - ly * s, ghostPos.y + lx * s + ly * c); };
+        drawClosedPoly({ rot(-hw, -hh), rot(hw, -hh), rot(hw, hh), rot(-hw, hh) });
+        break;
+    }
+    case ColliderType::Polygon:
+    {
+        drawClosedPoly(body.getPolygonCollider().getWorldVertices(ghostPos, ghostRot));
+        break;
+    }
+    case ColliderType::Capsule:
+    {
+        Vector2 endA;
+        Vector2 endB;
+        const CapsuleCollider& cap = body.getCapsuleCollider();
+        cap.getWorldEndpoints(ghostPos, ghostRot, endA, endB);
+        const float r = cap.getRadius();
+        Vector2 axis = endB - endA;
+        const float len = axis.magnitude();
+        if (len > 1e-4f)
+        {
+            axis = axis / len;
+        }
+        else
+        {
+            axis = Vector2(0.0f, 1.0f);
+        }
+        const float baseAng = std::atan2(axis.y, axis.x);
+        std::vector<Vector2> pts;
+        pts.reserve(18);
+        for (int i = 0; i <= 8; ++i)
+        {
+            const float ang = baseAng - 1.5707963f + (3.14159265f * static_cast<float>(i)) / 8.0f;
+            pts.push_back(endB + Vector2(std::cos(ang), std::sin(ang)) * r);
+        }
+        for (int i = 0; i <= 8; ++i)
+        {
+            const float ang = baseAng + 1.5707963f + (3.14159265f * static_cast<float>(i)) / 8.0f;
+            pts.push_back(endA + Vector2(std::cos(ang), std::sin(ang)) * r);
+        }
+        drawClosedPoly(pts);
+        break;
+    }
+    default:
+    {
+        const float r = std::max(0.22f, body.getBoundingRadius() * 0.72f);
+        std::vector<Vector2> pts;
+        pts.reserve(14);
+        for (int i = 0; i < 14; ++i)
+        {
+            const float ang = (kTwoPi * static_cast<float>(i)) / 14.0f;
+            pts.push_back(ghostPos + Vector2(std::cos(ang), std::sin(ang)) * r);
+        }
+        drawClosedPoly(pts);
+        break;
+    }
+    }
+}
+
+void Renderer::drawImpactFocusPulse(
+    const Vector2& centerWorld,
+    float progress,
+    const SDL_Rect& canvasRect
+) const
+{
+    if (sdlRenderer == nullptr || progress < 0.0f || progress >= 1.0f)
+    {
+        return;
+    }
+    const float inv = 1.0f - progress;
+    const float ease = 1.0f - inv * inv * inv;
+    SDL_SetRenderDrawBlendMode(sdlRenderer, SDL_BLENDMODE_BLEND);
+
+    // Subtle cinematic gold-white border pulse inside canvas edges
+    const Uint8 borderAlpha = static_cast<Uint8>(std::clamp(inv * inv * 135.0f, 0.0f, 135.0f));
+    if (borderAlpha > 0)
+    {
+        for (int i = 0; i < 4; ++i)
+        {
+            const SDL_Rect b{ canvasRect.x + i, canvasRect.y + i, canvasRect.w - i * 2, canvasRect.h - i * 2 };
+            SDL_SetRenderDrawColor(sdlRenderer, 255, 224, 148, static_cast<Uint8>(borderAlpha * (4 - i) / 4));
+            SDL_RenderDrawRect(sdlRenderer, &b);
+        }
+    }
+
+    // Expanding target focus ring + crisp cardinal ticks at impact point
+    const Vector2 c = worldToScreen(centerWorld);
+    const float outerR = 16.0f + ease * 88.0f;
+    const float innerR = 8.0f + ease * 46.0f;
+    const Uint8 ringAlpha = static_cast<Uint8>(std::clamp(inv * 210.0f, 0.0f, 210.0f));
+    constexpr int kSegs = 32;
+    SDL_SetRenderDrawColor(sdlRenderer, 255, 236, 176, ringAlpha);
+    for (int i = 0; i < kSegs; ++i)
+    {
+        const float a0 = (kTwoPi * static_cast<float>(i)) / kSegs;
+        const float a1 = (kTwoPi * static_cast<float>(i + 1)) / kSegs;
+        SDL_RenderDrawLine(
+            sdlRenderer,
+            static_cast<int>(c.x + std::cos(a0) * outerR),
+            static_cast<int>(c.y + std::sin(a0) * outerR),
+            static_cast<int>(c.x + std::cos(a1) * outerR),
+            static_cast<int>(c.y + std::sin(a1) * outerR)
+        );
+    }
+    SDL_SetRenderDrawColor(sdlRenderer, 255, 192, 82, static_cast<Uint8>(ringAlpha * 0.72f));
+    for (int i = 0; i < kSegs; ++i)
+    {
+        const float a0 = (kTwoPi * static_cast<float>(i)) / kSegs;
+        const float a1 = (kTwoPi * static_cast<float>(i + 1)) / kSegs;
+        SDL_RenderDrawLine(
+            sdlRenderer,
+            static_cast<int>(c.x + std::cos(a0) * innerR),
+            static_cast<int>(c.y + std::sin(a0) * innerR),
+            static_cast<int>(c.x + std::cos(a1) * innerR),
+            static_cast<int>(c.y + std::sin(a1) * innerR)
+        );
+    }
+    const int cx = static_cast<int>(c.x);
+    const int cy = static_cast<int>(c.y);
+    const int r0 = static_cast<int>(outerR - 6.0f);
+    const int r1 = static_cast<int>(outerR + 8.0f);
+    SDL_SetRenderDrawColor(sdlRenderer, 255, 245, 210, ringAlpha);
+    SDL_RenderDrawLine(sdlRenderer, cx - r1, cy, cx - r0, cy);
+    SDL_RenderDrawLine(sdlRenderer, cx + r0, cy, cx + r1, cy);
+    SDL_RenderDrawLine(sdlRenderer, cx, cy - r1, cx, cy - r0);
+    SDL_RenderDrawLine(sdlRenderer, cx, cy + r0, cx, cy + r1);
+}

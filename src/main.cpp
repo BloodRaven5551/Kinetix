@@ -9,6 +9,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <deque>
 #include <vector>
 
 #include "Collision/BroadPhase.h"
@@ -3092,6 +3093,42 @@ int main()
             }
             acousticRipples.push_back(AcousticRippleFX{ wp, 0.0f, duration, radius, col });
         };
+
+        struct OnionGhost
+        {
+            Vector2 position;
+            float rotation = 0.0f;
+            float age = 0.0f;
+        };
+        std::unordered_map<const RigidBody*, std::deque<OnionGhost>> onionHistory;
+        float onionSampleAccum = 0.0f;
+
+        float impactSlowMoRemaining = 0.0f;
+        constexpr float kImpactSlowMoDuration = 0.62f;
+        float impactSavedTimeScale = 1.0f;
+        float impactShakeAmp = 0.0f;
+        float impactCamCooldown = 0.0f;
+        float impactFocusAge = 1.0f;
+        constexpr float kImpactFocusDuration = 0.58f;
+        Vector2 impactFocusWorld(10.0f, 6.0f);
+        std::uint32_t impactRng = 0x5A17C39Bu;
+        auto triggerImpactCam = [&](const Vector2& wp, float intensity01)
+        {
+            if (!viewState.cinematicImpactCam || viewState.paused || viewState.isReplaying || impactCamCooldown > 0.0f)
+            {
+                return;
+            }
+            const float clamped = std::clamp(intensity01, 0.35f, 1.0f);
+            if (impactSlowMoRemaining <= 0.0f)
+            {
+                impactSavedTimeScale = viewState.timeScale;
+            }
+            impactSlowMoRemaining = kImpactSlowMoDuration * (0.72f + 0.28f * clamped);
+            impactShakeAmp = std::max(impactShakeAmp, 0.24f * clamped);
+            impactFocusWorld = wp;
+            impactFocusAge = 0.0f;
+            impactCamCooldown = 0.85f;
+        };
         std::unordered_map<const PhysicsWorld::PortalPair*, float> prevPortalFlash;
         std::unordered_map<const PhysicsWorld::TriggerRule*, float> prevTriggerFlash;
 
@@ -3153,6 +3190,7 @@ int main()
                         makeSpatialParams(fp, 0.85f, 1.0f)
                     );
                     emitAcousticRipple(fp, 2.8f, 0.48f, SDL_Color{ 138, 224, 255, 255 });
+                    triggerImpactCam(fp, 0.72f);
                 }
                 cleanupFracturedResults(fractured);
                 setToast("Shattered into Voronoi shards!");
@@ -5542,6 +5580,10 @@ int main()
                                 : SDL_Color{ 86, 198, 240, 255 };
                             emitAcousticRipple(ev.contactPoint, std::clamp(0.7f + imp * 0.14f, 0.85f, 3.2f), 0.38f, rCol);
                         }
+                        if (imp >= 20.0f)
+                        {
+                            triggerImpactCam(ev.contactPoint, std::clamp((imp - 20.0f) / 30.0f + 0.45f, 0.45f, 1.0f));
+                        }
                     }
 
                     // Portal warp chime & TriggerRule blip rising-edge detection
@@ -5656,6 +5698,78 @@ int main()
             }
 
             flushPendingFractures();
+            impactCamCooldown = std::max(0.0f, impactCamCooldown - deltaTime);
+            impactFocusAge += deltaTime;
+            impactShakeAmp *= std::exp(-9.5f * deltaTime);
+            if (impactShakeAmp < 0.002f) impactShakeAmp = 0.0f;
+            if (impactSlowMoRemaining > 0.0f)
+            {
+                if (!viewState.cinematicImpactCam || viewState.paused || viewState.isReplaying)
+                {
+                    viewState.timeScale = impactSavedTimeScale;
+                    impactSlowMoRemaining = 0.0f;
+                    impactShakeAmp = 0.0f;
+                }
+                else
+                {
+                    impactSlowMoRemaining = std::max(0.0f, impactSlowMoRemaining - deltaTime);
+                    if (impactSlowMoRemaining <= 0.0f)
+                    {
+                        viewState.timeScale = impactSavedTimeScale;
+                    }
+                    else if (impactSlowMoRemaining < 0.28f)
+                    {
+                        const float easeBack = 1.0f - (impactSlowMoRemaining / 0.28f);
+                        viewState.timeScale = 0.22f + (impactSavedTimeScale - 0.22f) * easeBack;
+                    }
+                    else
+                    {
+                        viewState.timeScale = std::min(impactSavedTimeScale, 0.22f);
+                    }
+                }
+            }
+            if (!viewState.showOnionSkin)
+            {
+                if (!onionHistory.empty()) onionHistory.clear();
+                onionSampleAccum = 0.0f;
+            }
+            else if (!viewState.paused && !viewState.isReplaying)
+            {
+                for (auto it = onionHistory.begin(); it != onionHistory.end(); )
+                {
+                    if (removedBodies.contains(const_cast<RigidBody*>(it->first)))
+                    {
+                        it = onionHistory.erase(it);
+                        continue;
+                    }
+                    for (OnionGhost& g : it->second) g.age += deltaTime;
+                    while (!it->second.empty() && it->second.front().age > 0.36f)
+                    {
+                        it->second.pop_front();
+                    }
+                    if (it->second.empty()) it = onionHistory.erase(it);
+                    else ++it;
+                }
+                onionSampleAccum += deltaTime;
+                if (onionSampleAccum >= 0.045f)
+                {
+                    onionSampleAccum = 0.0f;
+                    for (const RigidBody& body : bodies)
+                    {
+                        if (removedBodies.contains(&body) || !body.isDynamic()) continue;
+                        const bool fastEnough =
+                            body.getVelocity().squaredMagnitude() > (1.8f * 1.8f) ||
+                            std::fabs(body.getAngularVelocity()) > 2.2f ||
+                            body.isAerodynamicsEnabled() ||
+                            (&body == selectedBody && body.getVelocity().squaredMagnitude() > 0.25f);
+                        if (!fastEnough) continue;
+                        auto& dq = onionHistory[&body];
+                        dq.push_back(OnionGhost{ body.getPosition(), body.getRotation(), 0.0f });
+                        if (dq.size() > 5) dq.pop_front();
+                    }
+                }
+            }
+
             if (viewState.cameraTrackSelected && selectedBody != nullptr && !removedBodies.contains(selectedBody))
             {
                 const float blend = std::clamp(1.0f - std::exp(-8.0f * deltaTime), 0.0f, 1.0f);
@@ -5665,6 +5779,14 @@ int main()
             }
             syncRendererOptions();
             const SDL_Rect canvasRect = syncCanvasLayout();
+            if (impactShakeAmp > 0.0f && viewState.cinematicImpactCam)
+            {
+                impactRng = impactRng * 1664525u + 1013904223u;
+                const float rx = (static_cast<float>(impactRng & 0xFFFFu) / 32767.5f) - 1.0f;
+                impactRng = impactRng * 1664525u + 1013904223u;
+                const float ry = (static_cast<float>(impactRng & 0xFFFFu) / 32767.5f) - 1.0f;
+                renderer.setCameraOffset(renderer.getCameraOffset() + Vector2(rx * impactShakeAmp, ry * impactShakeAmp));
+            }
 
             if (viewState.lightMode)
             {
@@ -5793,6 +5915,25 @@ int main()
                     hoverCanvas ? &cursorWorld : nullptr,
                     viewState.sketchClosedLoop
                 );
+            }
+
+            if (viewState.showOnionSkin)
+            {
+                for (const RigidBody& body : bodies)
+                {
+                    if (removedBodies.contains(&body)) continue;
+                    auto it = onionHistory.find(&body);
+                    if (it == onionHistory.end()) continue;
+                    const auto& dq = it->second;
+                    const std::size_t n = dq.size();
+                    for (std::size_t gi = 0; gi < n; ++gi)
+                    {
+                        const OnionGhost& g = dq[gi];
+                        const float ageFade = 1.0f - std::clamp(g.age / 0.36f, 0.0f, 1.0f);
+                        const float rankFade = static_cast<float>(gi + 1) / static_cast<float>(n + 1);
+                        renderer.drawOnionGhost(body, g.position, g.rotation, ageFade * rankFade * 0.92f, viewState.lightMode);
+                    }
+                }
             }
 
             std::size_t activeBodyCount = 0;
@@ -6011,6 +6152,14 @@ int main()
                     renderer.drawAcousticRipple(it->center, it->maxRadius * ease, 1.0f - p, it->color);
                     ++it;
                 }
+            }
+            if (impactFocusAge < kImpactFocusDuration && viewState.cinematicImpactCam)
+            {
+                renderer.drawImpactFocusPulse(
+                    impactFocusWorld,
+                    std::clamp(impactFocusAge / kImpactFocusDuration, 0.0f, 1.0f),
+                    canvasRect
+                );
             }
             for (const SliceFlash& sf : sliceFlashes)
             {
@@ -7272,6 +7421,7 @@ int main()
                 shockwaves.push_back(ShockwaveFX{ be.center, 0.0f, 0.42f, be.radius });
                 soundEngine.play(SoundEvent::Blast, makeSpatialParams(be.center, 0.95f, 0.95f));
                 emitAcousticRipple(be.center, std::max(3.6f, be.radius * 1.15f), 0.62f, SDL_Color{ 248, 118, 48, 255 });
+                triggerImpactCam(be.center, 1.0f);
                 if (viewState.vfxEnabled)
                 {
                     vfx.emitBlastFX(be.center, be.radius);

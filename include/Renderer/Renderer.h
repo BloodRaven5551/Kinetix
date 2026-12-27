@@ -246,6 +246,18 @@ public:
         float animTime,
         bool lightMode = false
     ) const;
+    void drawOnionGhost(
+        const RigidBody& body,
+        const Vector2& ghostPos,
+        float ghostRot,
+        float alphaFactor,
+        bool lightMode = false
+    ) const;
+    void drawImpactFocusPulse(
+        const Vector2& centerWorld,
+        float progress,
+        const SDL_Rect& canvasRect
+    ) const;
     void drawFieldCursor(
         const Vector2& centerWorld,
         float radiusMeters,

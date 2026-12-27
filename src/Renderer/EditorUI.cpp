@@ -2172,6 +2172,30 @@ int EditorUI::renderWorldTab(
         SDL_Color{ 146, 128, 255, 255 }
     );
     sy += 24;
+    drawSwitchRow(
+        sdl,
+        sx,
+        sy,
+        sw,
+        "Onion-Skinning",
+        state.showOnionSkin,
+        "Motion Onion-Skinning",
+        "Draws fading shape-exact pose silhouettes behind fast-moving bodies, ragdolls, and rockets.",
+        SDL_Color{ 92, 212, 255, 255 }
+    );
+    sy += 24;
+    drawSwitchRow(
+        sdl,
+        sx,
+        sy,
+        sw,
+        "Cinematic Impact Cam",
+        state.cinematicImpactCam,
+        "Cinematic Impact Cam",
+        "Triggers brief 0.22x bullet-time slow-mo, micro camera shake, and a focus pulse ring on massive impacts, blasts, and shatters.",
+        SDL_Color{ 248, 192, 82, 255 }
+    );
+    sy += 24;
     if (drawPillButton(sdl, SDL_Rect{ sx, sy, portalHalfW, 20 }, "Clear VFX", false, SDL_Color{ 192, 68, 68, 255 }, true))
     {
         actions.clearVFX = true;
@@ -4015,6 +4039,8 @@ void EditorUI::renderActiveMenuDropdown(
             { false, "Audio Enabled",           "",           state.audioEnabled, true, true, 320 },
             { false, "Sound-Wave Ripples",      "",           state.showSoundRipples, true, true, 321 },
             { false, "Field Streamlines",       "",           state.showFieldStreamlines, true, true, 323 },
+            { false, "Motion Onion-Skinning",   "",           state.showOnionSkin, true, true, 324 },
+            { false, "Cinematic Impact Cam",    "",           state.cinematicImpactCam, true, true, 325 },
             { false, "A/B Comparison Lab",      "",           false, false, true, 322 },
             { false, "Toggle Fullscreen",       "F11",        false, false, true, 312 }
         };
@@ -4204,6 +4230,8 @@ void EditorUI::renderActiveMenuDropdown(
             case 321: state.showSoundRipples = !state.showSoundRipples; break;
             case 322: actions.toggleABCompare = true; break;
             case 323: state.showFieldStreamlines = !state.showFieldStreamlines; break;
+            case 324: state.showOnionSkin = !state.showOnionSkin; break;
+            case 325: state.cinematicImpactCam = !state.cinematicImpactCam; break;
             case 401: actions.selectLatestBody = true; break;
             case 402: actions.selectNextBody = true; break;
             case 403: actions.deselectAll = true; break;
@@ -4611,6 +4639,8 @@ void EditorUI::renderCommandPaletteModal(
     addCmd("View", state.audioEnabled ? "Mute Audio (OFF)" : "Enable Audio (ON)", "", "sound sfx volume mute unmute", true, [&]() { state.audioEnabled = !state.audioEnabled; actions.audioSettingsChanged = true; });
     addCmd("View", state.showSoundRipples ? "Hide Sound-Wave Ripples" : "Show Sound-Wave Ripples", "", "acoustic waves rings visual sound", true, [&]() { state.showSoundRipples = !state.showSoundRipples; });
     addCmd("View", state.showFieldStreamlines ? "Hide Field Streamlines" : "Show Field Streamlines", "", "vector field flow arrows gravity magnetic fluid time zone streamlines", true, [&]() { state.showFieldStreamlines = !state.showFieldStreamlines; });
+    addCmd("View", state.showOnionSkin ? "Hide Motion Onion-Skinning" : "Show Motion Onion-Skinning", "", "ghost silhouette animation trail pose onion skin", true, [&]() { state.showOnionSkin = !state.showOnionSkin; });
+    addCmd("View", state.cinematicImpactCam ? "Disable Cinematic Impact Cam" : "Enable Cinematic Impact Cam", "", "slow motion bullet time shake focus pulse blast impact cam", true, [&]() { state.cinematicImpactCam = !state.cinematicImpactCam; });
     addCmd("View", "Preview Sound: Impact", "", "audio test sfx collision", true, [&]() { actions.previewSoundEvent = 0; });
     addCmd("View", "Preview Sound: Blast", "", "audio test sfx explosion boom", true, [&]() { actions.previewSoundEvent = 1; });
     addCmd("View", "Preview Sound: Shatter", "", "audio test sfx glass fracture", true, [&]() { actions.previewSoundEvent = 2; });
