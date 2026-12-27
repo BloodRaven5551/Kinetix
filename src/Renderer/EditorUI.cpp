@@ -543,7 +543,7 @@ void EditorUI::drawHelpBadge(
 )
 {
     const SDL_Rect badge{ x, y, 15, 15 };
-    const bool hovered = isInside(badge, mouseX, mouseY);
+    const bool hovered = isPointerClippedIn(badge);
 
     SDL_SetRenderDrawColor(
         sdl,
@@ -635,7 +635,7 @@ bool EditorUI::drawPillButton(
     bool compact
 ) const
 {
-    const bool hovered = isInside(rect, mouseX, mouseY);
+    const bool hovered = isPointerClippedIn(rect);
     if (active)
     {
         SDL_SetRenderDrawColor(sdl, activeFill.r, activeFill.g, activeFill.b, 255);
@@ -683,7 +683,12 @@ bool EditorUI::drawPillButton(
         style
     );
 
-    return hovered && mouseJustPressed && activeSliderId == 0;
+    if (hovered && mouseJustPressed && activeSliderId == 0)
+    {
+        mouseJustPressed = false;
+        return true;
+    }
+    return false;
 }
 
 bool EditorUI::drawTabButton(
@@ -693,7 +698,7 @@ bool EditorUI::drawTabButton(
     bool active
 ) const
 {
-    const bool hovered = isInside(rect, mouseX, mouseY);
+    const bool hovered = isPointerClippedIn(rect);
     if (active)
     {
         if (lightTheme) SDL_SetRenderDrawColor(sdl, 250, 252, 255, 255);
@@ -732,7 +737,12 @@ bool EditorUI::drawTabButton(
         TextStyle::Header
     );
 
-    return hovered && mouseJustPressed && activeSliderId == 0;
+    if (hovered && mouseJustPressed && activeSliderId == 0)
+    {
+        mouseJustPressed = false;
+        return true;
+    }
+    return false;
 }
 
 bool EditorUI::drawSwitchRow(
@@ -759,7 +769,7 @@ bool EditorUI::drawSwitchRow(
     const int swY = y + 4;
     const SDL_Rect rowHit{ x, y, w, 24 };
     const SDL_Rect helpExclude{ x + labelW + 4, y + 2, 19, 19 };
-    const bool overRow = isInside(rowHit, mouseX, mouseY) &&
+    const bool overRow = isPointerClippedIn(rowHit) &&
                          (helpTitle.empty() || !isInside(helpExclude, mouseX, mouseY));
 
     const int th = textRenderer.getLineHeight(TextStyle::Body);
@@ -796,6 +806,7 @@ bool EditorUI::drawSwitchRow(
 
     if (overRow && mouseJustPressed && activeSliderId == 0)
     {
+        mouseJustPressed = false;
         value = !value;
         return true;
     }
@@ -824,9 +835,10 @@ bool EditorUI::drawSlider(
     const int lw = textRenderer.measureWidth(label, TextStyle::Small);
     const SDL_Rect helpExclude{ x + 6 + lw + 3, y + 3, 17, 17 };
     const bool overHelp = !helpTitle.empty() && isInside(helpExclude, mouseX, mouseY);
-    const bool hovered = enabled && isInside(barRect, mouseX, mouseY) && !overHelp;
+    const bool hovered = enabled && isPointerClippedIn(barRect) && !overHelp;
     if (enabled && hovered && mouseJustPressed)
     {
+        mouseJustPressed = false;
         activeSliderId = widgetId;
     }
 
@@ -2010,7 +2022,7 @@ int EditorUI::renderWorldTab(
                 SDL_SetRenderDrawColor(sdl, 18, 22, 28, 200);
                 SDL_RenderDrawRect(sdl, &inner);
             }
-            const bool hov = isInside(swRect, mouseX, mouseY);
+            const bool hov = isPointerClippedIn(swRect);
             if (hov && !active)
             {
                 SDL_SetRenderDrawColor(sdl, lightTheme ? 28 : 240, lightTheme ? 36 : 244, lightTheme ? 52 : 250, 235);
@@ -2021,6 +2033,7 @@ int EditorUI::renderWorldTab(
                 queueTooltip(sx - 278, sy - 12, std::string("Accent: ") + names[ci], "Saved automatically to settings.json.");
                 if (mouseJustPressed && activeSliderId == 0)
                 {
+                    mouseJustPressed = false;
                     state.accentColorIndex = ci;
                     accentIndex = ci;
                 }
@@ -3883,6 +3896,7 @@ void EditorUI::renderTopMenuBar(
         }
         if (hovered && mouseJustPressed && activeSliderId == 0)
         {
+            mouseJustPressed = false;
             openMenuIndex = isOpen ? -1 : i;
             openMenuAnchorX = x;
             showHelpOverlay = false;
@@ -7312,8 +7326,20 @@ EditorActions EditorUI::render(
     const bool bpRenameWasOpenAtFrameStart = blueprintRenameOpen;
     const int menuWasOpenAtFrameStart = openMenuIndex;
     const StudioTab prevActiveTab = state.activeTab;
+    const bool modalOpenAtFrameStart =
+        helpWasOpenAtFrameStart ||
+        paletteWasOpenAtFrameStart ||
+        triggerGraphWasOpenAtFrameStart ||
+        pieWasOpenAtFrameStart ||
+        bpRenameWasOpenAtFrameStart;
+    const bool savedFrameClick = mouseJustPressed;
     lightTheme = state.lightMode;
     accentIndex = std::clamp(state.accentColorIndex, 0, 4);
+
+    if (modalOpenAtFrameStart)
+    {
+        mouseJustPressed = false;
+    }
 
     EditorActions actions;
     const SDL_Color blue = accentColor();
@@ -7324,6 +7350,14 @@ EditorActions EditorUI::render(
     // 1. TOP MENU BAR (y = 0 .. kMenuBarHeight)
     // ---------------------------------------------------------------------
     renderTopMenuBar(sdl, state, actions, isFullscreen);
+
+    // Block clicks from passing through an open dropdown menu into background panels
+    const bool menuBlocksBackground = (menuWasOpenAtFrameStart >= 0);
+    const bool savedClickAfterMenuBar = mouseJustPressed;
+    if (menuBlocksBackground)
+    {
+        mouseJustPressed = false;
+    }
 
     // ---------------------------------------------------------------------
     // 1A. SECONDARY TRANSPORT & PRESET BAR (y = kMenuBarHeight .. kMenuBarHeight + kTopBarHeight)
@@ -7556,6 +7590,8 @@ EditorActions EditorUI::render(
         propertiesScrollPx = std::clamp(propertiesScrollPx, 0, maxPropScroll);
 
         SDL_RenderSetClipRect(sdl, &propertiesViewportRect);
+        activeClipRect = propertiesViewportRect;
+        hasActiveClipRect = true;
         const int sx = dockX + 14;
         const int syBase = propsTop + 8;
         const int sy = syBase - propertiesScrollPx;
@@ -7612,6 +7648,7 @@ EditorActions EditorUI::render(
             SDL_RenderFillRect(sdl, &pThumb);
         }
         SDL_RenderSetClipRect(sdl, nullptr);
+        hasActiveClipRect = false;
     }
 
     // ---------------------------------------------------------------------
@@ -7778,6 +7815,10 @@ EditorActions EditorUI::render(
     // 5. BOTTOM STATUS & KEYMAP BAR + DROPDOWN MENUS + HELP MODAL + TOOLTIPS
     // ---------------------------------------------------------------------
     renderBottomStatusBar(sdl, state, stats, linearKE, angularKE, bodyCount, softBodyCount, fps);
+    if (!modalOpenAtFrameStart && menuBlocksBackground)
+    {
+        mouseJustPressed = savedClickAfterMenuBar;
+    }
     renderActiveMenuDropdown(
         sdl,
         state,
@@ -7785,7 +7826,9 @@ EditorActions EditorUI::render(
         selectedBody != nullptr || selectedSoftBody != nullptr,
         menuWasOpenAtFrameStart >= 0
     );
+    if (helpWasOpenAtFrameStart) mouseJustPressed = savedFrameClick;
     renderHelpOverlayModal(sdl, actions, helpWasOpenAtFrameStart);
+    if (triggerGraphWasOpenAtFrameStart) mouseJustPressed = savedFrameClick;
     renderTriggerGraphModal(
         sdl,
         state,
@@ -7794,6 +7837,7 @@ EditorActions EditorUI::render(
         liveTriggerRules,
         triggerGraphWasOpenAtFrameStart
     );
+    if (paletteWasOpenAtFrameStart) mouseJustPressed = savedFrameClick;
     renderCommandPaletteModal(
         sdl,
         state,
@@ -7801,7 +7845,9 @@ EditorActions EditorUI::render(
         selectedBody != nullptr || selectedSoftBody != nullptr,
         paletteWasOpenAtFrameStart
     );
+    if (pieWasOpenAtFrameStart) mouseJustPressed = savedFrameClick;
     renderRadialPieMenu(sdl, state, actions, pieWasOpenAtFrameStart);
+    if (bpRenameWasOpenAtFrameStart) mouseJustPressed = savedFrameClick;
     renderBlueprintRenameModal(sdl, actions, bpRenameWasOpenAtFrameStart);
     renderTooltipOverlay(sdl);
 

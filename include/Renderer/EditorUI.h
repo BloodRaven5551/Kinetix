@@ -442,8 +442,16 @@ private:
     int mouseX = 0;
     int mouseY = 0;
     bool mouseDown = false;
-    bool mouseJustPressed = false;
+    mutable bool mouseJustPressed = false;
     bool mouseJustReleased = false;
+    SDL_Rect activeClipRect{};
+    bool hasActiveClipRect = false;
+
+    bool isPointerClippedIn(const SDL_Rect& rect) const
+    {
+        return isInside(rect, mouseX, mouseY) &&
+               (!hasActiveClipRect || isInside(activeClipRect, mouseX, mouseY));
+    }
     int activeSliderId = 0;
     SDL_Rect replayBarRect{ 0, 0, 0, 0 };
     SDL_Rect outlinerListRect{ 0, 0, 0, 0 };
