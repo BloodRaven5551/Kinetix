@@ -31,7 +31,6 @@ struct StudioSettings
     bool leftToolbarCollapsed = false;
     bool sidebarCollapsed = false;
     bool outlinerExpanded = false;
-    bool showPrefabShelf = false;
 
     bool ccdEnabled = true;
     bool warmStartingEnabled = true;
@@ -68,7 +67,6 @@ struct StudioSettings
         leftToolbarCollapsed = s.leftToolbarCollapsed;
         sidebarCollapsed = s.sidebarCollapsed;
         outlinerExpanded = s.outlinerExpanded;
-        showPrefabShelf = s.showPrefabShelf;
         ccdEnabled = s.ccdEnabled;
         warmStartingEnabled = s.warmStartingEnabled;
         sleepingEnabled = s.sleepingEnabled;
@@ -103,7 +101,6 @@ struct StudioSettings
         s.leftToolbarCollapsed = leftToolbarCollapsed;
         s.sidebarCollapsed = sidebarCollapsed;
         s.outlinerExpanded = outlinerExpanded;
-        s.showPrefabShelf = showPrefabShelf;
         s.ccdEnabled = ccdEnabled;
         s.warmStartingEnabled = warmStartingEnabled;
         s.sleepingEnabled = sleepingEnabled;
@@ -138,7 +135,6 @@ struct StudioSettings
                leftToolbarCollapsed == other.leftToolbarCollapsed &&
                sidebarCollapsed == other.sidebarCollapsed &&
                outlinerExpanded == other.outlinerExpanded &&
-               showPrefabShelf == other.showPrefabShelf &&
                ccdEnabled == other.ccdEnabled &&
                warmStartingEnabled == other.warmStartingEnabled &&
                sleepingEnabled == other.sleepingEnabled &&
@@ -180,7 +176,6 @@ struct StudioSettings
             << "  \"leftToolbarCollapsed\": " << b(leftToolbarCollapsed) << ",\n"
             << "  \"sidebarCollapsed\": " << b(sidebarCollapsed) << ",\n"
             << "  \"outlinerExpanded\": " << b(outlinerExpanded) << ",\n"
-            << "  \"showPrefabShelf\": " << b(showPrefabShelf) << ",\n"
             << "  \"ccdEnabled\": " << b(ccdEnabled) << ",\n"
             << "  \"warmStartingEnabled\": " << b(warmStartingEnabled) << ",\n"
             << "  \"sleepingEnabled\": " << b(sleepingEnabled) << ",\n"
@@ -304,7 +299,6 @@ struct StudioSettings
             else if (key == "leftToolbarCollapsed") { leftToolbarCollapsed = parseBool(); parsedAny = true; }
             else if (key == "sidebarCollapsed") { sidebarCollapsed = parseBool(); parsedAny = true; }
             else if (key == "outlinerExpanded") { outlinerExpanded = parseBool(); parsedAny = true; }
-            else if (key == "showPrefabShelf") { showPrefabShelf = parseBool(); parsedAny = true; }
             else if (key == "ccdEnabled") { ccdEnabled = parseBool(); parsedAny = true; }
             else if (key == "warmStartingEnabled") { warmStartingEnabled = parseBool(); parsedAny = true; }
             else if (key == "sleepingEnabled") { sleepingEnabled = parseBool(); parsedAny = true; }
