@@ -168,6 +168,7 @@ struct EditorViewState
     int accentColorIndex = 0; // 0=Blue, 1=Amber, 2=Teal, 3=Rose, 4=Violet
     int heatmapMode = 0;      // 0=Off, 1=Speed, 2=Temperature, 3=KE, 4=Sleep/Motion
     bool showPrefabShelf = false;
+    std::vector<std::string> customBlueprintNames;
     bool audioEnabled = true;
     bool showSoundRipples = true;
     bool audioDeviceAvailable = true;
@@ -332,6 +333,10 @@ struct EditorActions
     int dropShelfPrefabId = -1;
     int dropShelfScreenX = 0;
     int dropShelfScreenY = 0;
+    bool saveBlueprintRequested = false;
+    int deleteBlueprintIndex = -1;
+    int renameBlueprintIndex = -1;
+    std::string renameBlueprintNewName;
     bool clearVFX = false;
     bool exportCSV = false;
 
@@ -490,6 +495,11 @@ private:
     int shelfContentHeight = 0;
     SDL_Rect prefabShelfRect{ 0, 0, 0, 0 };
     SDL_Rect prefabShelfContentRect{ 0, 0, 0, 0 };
+    bool blueprintRenameOpen = false;
+    int blueprintRenameTargetIdx = -1;
+    std::string blueprintRenameBuffer;
+    bool blueprintRenameCommitRequested = false;
+    SDL_Rect blueprintRenameModalRect{ 0, 0, 0, 0 };
     std::uintptr_t sparkBodyKey = 0;
     std::vector<float> sparkSpeed;
     std::vector<float> sparkTemp;
@@ -693,6 +703,12 @@ private:
         SDL_Color col
     ) const;
 
+    void renderBlueprintRenameModal(
+        SDL_Renderer* sdl,
+        EditorActions& actions,
+        bool canDismissOnClickOutside
+    );
+
     void renderPrefabShelf(
         SDL_Renderer* sdl,
         const SDL_Rect& canvas,
@@ -778,7 +794,8 @@ public:
     bool isCommandPaletteOpen() const { return commandPaletteOpen; }
     bool isTriggerGraphOpen() const { return triggerGraphOpen; }
     bool isRadialPieOpen() const { return radialPieOpen; }
-    bool hasBlockingOverlay() const { return openMenuIndex >= 0 || showHelpOverlay || commandPaletteOpen || triggerGraphOpen || radialPieOpen; }
+    bool isBlueprintRenameOpen() const { return blueprintRenameOpen; }
+    bool hasBlockingOverlay() const { return openMenuIndex >= 0 || showHelpOverlay || commandPaletteOpen || triggerGraphOpen || radialPieOpen || blueprintRenameOpen; }
 
     EditorActions render(
         SDL_Renderer* sdl,

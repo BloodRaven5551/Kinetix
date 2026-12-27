@@ -194,6 +194,20 @@ void EditorUI::handleEvent(const SDL_Event& event)
         mouseJustReleased = true;
         activeSliderId = 0;
     }
+    else if (event.type == SDL_TEXTINPUT && blueprintRenameOpen)
+    {
+        for (const char ch : std::string(event.text.text))
+        {
+            const unsigned char uch = static_cast<unsigned char>(ch);
+            // Allow safe filename characters only
+            const bool allowed = (uch >= 'a' && uch <= 'z') || (uch >= 'A' && uch <= 'Z') ||
+                                 (uch >= '0' && uch <= '9') || ch == '_' || ch == '-' || ch == ' ';
+            if (allowed && blueprintRenameBuffer.size() < 32)
+            {
+                blueprintRenameBuffer.push_back(ch);
+            }
+        }
+    }
     else if (event.type == SDL_TEXTINPUT && commandPaletteOpen)
     {
         for (const char ch : std::string(event.text.text))
@@ -293,6 +307,25 @@ void EditorUI::handleEvent(const SDL_Event& event)
             {
                 openRadialPieAtCursor();
                 radialPieKeyHeld = true;
+            }
+        }
+        else if (blueprintRenameOpen)
+        {
+            if (event.key.keysym.sym == SDLK_ESCAPE)
+            {
+                blueprintRenameOpen = false;
+                blueprintRenameCommitRequested = false;
+                blueprintRenameTargetIdx = -1;
+                SDL_StopTextInput();
+            }
+            else if (event.key.keysym.sym == SDLK_BACKSPACE)
+            {
+                if (ctrlHeld) blueprintRenameBuffer.clear();
+                else if (!blueprintRenameBuffer.empty()) blueprintRenameBuffer.pop_back();
+            }
+            else if (event.key.keysym.sym == SDLK_RETURN || event.key.keysym.sym == SDLK_KP_ENTER)
+            {
+                blueprintRenameCommitRequested = true;
             }
         }
         else if (commandPaletteOpen)
@@ -451,7 +484,7 @@ SDL_Color EditorUI::accentColor() const
 
 bool EditorUI::isPointerOverUI(int x, int y) const
 {
-    if (showHelpOverlay || openMenuIndex >= 0 || commandPaletteOpen || triggerGraphOpen || radialPieOpen)
+    if (showHelpOverlay || openMenuIndex >= 0 || commandPaletteOpen || triggerGraphOpen || radialPieOpen || blueprintRenameOpen)
     {
         return true;
     }
@@ -4014,6 +4047,7 @@ void EditorUI::renderActiveMenuDropdown(
             { true },
             { false, "Toggle Rocket Thruster","",      false, false, hasSelection, 608 },
             { false, "Toggle 1-Way Platform", "",      false, false, hasSelection, 609 },
+            { false, "Save as Blueprint",     "",      false, false, true, 611 },
             { false, "Delete Object",         "Del",   false, false, hasSelection, 610 }
         };
         break;
@@ -4180,6 +4214,7 @@ void EditorUI::renderActiveMenuDropdown(
             case 608: actions.toggleSelectedThruster = true; break;
             case 609: actions.toggleSelectedOneWay = true; break;
             case 610: actions.deleteSelectedAny = true; break;
+            case 611: actions.saveBlueprintRequested = true; break;
             case 701: showHelpOverlay = true; helpOverlayPage = 0; break;
             case 702: showHelpOverlay = true; helpOverlayPage = 2; break;
             case 704: showHelpOverlay = true; helpOverlayPage = 1; break;
@@ -4601,6 +4636,10 @@ void EditorUI::renderCommandPaletteModal(
     });
     addCmd("View", state.showPrefabShelf ? "Hide Prefab Shelf" : "Show Prefab Shelf", "Ctrl+P", "drag drop tray rocket rover ragdoll icons", true, [&]() {
         state.showPrefabShelf = !state.showPrefabShelf;
+    });
+    addCmd("Create", "Save Selection as Blueprint", "", "custom prefab save blueprint json shelf", true, [&]() {
+        actions.saveBlueprintRequested = true;
+        state.showPrefabShelf = true;
     });
     addCmd("Help", "Open Controls & Shortcuts", "", "manual guide keys", true, [&]() { showHelpOverlay = true; helpOverlayPage = 0; });
     addCmd("Help", "Open All Engine Features", "", "capabilities list manual", true, [&]() { showHelpOverlay = true; helpOverlayPage = 1; });
@@ -5952,7 +5991,6 @@ void EditorUI::drawPrefabMiniIcon(
         { const SDL_Rect b3{ cx - 4, cy - 7, 8, 8 }; SDL_RenderDrawRect(sdl, &b3); }
         break;
     case 9: // Terrain Bowl
-    default:
         for (int s = 0; s < 10; ++s)
         {
             const float a0 = (3.14159f * s) / 10.0f;
@@ -5966,6 +6004,108 @@ void EditorUI::drawPrefabMiniIcon(
             );
         }
         break;
+    case 10: // Custom Saved Blueprint cube/grid icon
+    default:
+        { const SDL_Rect outer{ cx - 9, cy - 8, 18, 16 }; SDL_RenderDrawRect(sdl, &outer); }
+        SDL_RenderDrawLine(sdl, cx - 9, cy - 2, cx + 9, cy - 2);
+        SDL_RenderDrawLine(sdl, cx - 3, cy - 8, cx - 3, cy + 8);
+        SDL_RenderDrawLine(sdl, cx + 3, cy - 8, cx + 3, cy + 8);
+        { const SDL_Rect core{ cx - 2, cy - 1, 4, 4 }; SDL_RenderFillRect(sdl, &core); }
+        break;
+    }
+}
+
+void EditorUI::renderBlueprintRenameModal(
+    SDL_Renderer* sdl,
+    EditorActions& actions,
+    bool canDismissOnClickOutside
+)
+{
+    blueprintRenameModalRect = SDL_Rect{ 0, 0, 0, 0 };
+    if (!blueprintRenameOpen)
+    {
+        return;
+    }
+
+    auto commit = [&]()
+    {
+        std::string trimmed = blueprintRenameBuffer;
+        while (!trimmed.empty() && trimmed.front() == ' ') trimmed.erase(trimmed.begin());
+        while (!trimmed.empty() && trimmed.back() == ' ') trimmed.pop_back();
+        if (!trimmed.empty() && blueprintRenameTargetIdx >= 0)
+        {
+            actions.renameBlueprintIndex = blueprintRenameTargetIdx;
+            actions.renameBlueprintNewName = trimmed;
+        }
+        blueprintRenameOpen = false;
+        blueprintRenameCommitRequested = false;
+        blueprintRenameTargetIdx = -1;
+        SDL_StopTextInput();
+    };
+    auto cancel = [&]()
+    {
+        blueprintRenameOpen = false;
+        blueprintRenameCommitRequested = false;
+        blueprintRenameTargetIdx = -1;
+        SDL_StopTextInput();
+    };
+
+    if (blueprintRenameCommitRequested)
+    {
+        commit();
+        return;
+    }
+
+    const int modalW = 340;
+    const int modalH = 122;
+    const int mx = (windowWidth - modalW) / 2;
+    const int my = (windowHeight - modalH) / 2;
+    blueprintRenameModalRect = SDL_Rect{ mx, my, modalW, modalH };
+
+    SDL_SetRenderDrawBlendMode(sdl, SDL_BLENDMODE_BLEND);
+    const SDL_Rect backdrop{ 0, 0, windowWidth, windowHeight };
+    SDL_SetRenderDrawColor(sdl, lightTheme ? 24 : 6, lightTheme ? 32 : 8, lightTheme ? 48 : 12, lightTheme ? 82 : 140);
+    SDL_RenderFillRect(sdl, &backdrop);
+
+    if (lightTheme) SDL_SetRenderDrawColor(sdl, 248, 250, 253, 255);
+    else SDL_SetRenderDrawColor(sdl, 30, 32, 38, 255);
+    SDL_RenderFillRect(sdl, &blueprintRenameModalRect);
+    const SDL_Color acc = accentColor();
+    SDL_SetRenderDrawColor(sdl, acc.r, acc.g, acc.b, 255);
+    SDL_RenderDrawRect(sdl, &blueprintRenameModalRect);
+
+    textRenderer.drawText(mx + 14, my + 12, "Rename Blueprint", lightTheme ? SDL_Color{ 24, 34, 52, 255 } : SDL_Color{ 236, 240, 248, 255 }, TextStyle::Header);
+
+    const SDL_Rect box{ mx + 14, my + 40, modalW - 28, 30 };
+    if (lightTheme) SDL_SetRenderDrawColor(sdl, 236, 241, 248, 255);
+    else SDL_SetRenderDrawColor(sdl, 20, 22, 28, 255);
+    SDL_RenderFillRect(sdl, &box);
+    SDL_SetRenderDrawColor(sdl, acc.r, acc.g, acc.b, 220);
+    SDL_RenderDrawRect(sdl, &box);
+
+    textRenderer.drawText(box.x + 8, box.y + 7, blueprintRenameBuffer, lightTheme ? SDL_Color{ 20, 30, 46, 255 } : SDL_Color{ 240, 244, 250, 255 }, TextStyle::Body);
+    if ((SDL_GetTicks() / 500) % 2 == 0)
+    {
+        const int cx = box.x + 8 + textRenderer.measureWidth(blueprintRenameBuffer, TextStyle::Body) + 2;
+        const SDL_Rect caret{ cx, box.y + 6, 2, 18 };
+        SDL_SetRenderDrawColor(sdl, acc.r, acc.g, acc.b, 255);
+        SDL_RenderFillRect(sdl, &caret);
+    }
+
+    if (drawPillButton(sdl, SDL_Rect{ mx + modalW - 156, my + 82, 68, 26 }, "Save", true, acc, true))
+    {
+        commit();
+        return;
+    }
+    if (drawPillButton(sdl, SDL_Rect{ mx + modalW - 82, my + 82, 68, 26 }, "Cancel", false, SDL_Color{ 186, 68, 72, 255 }, true))
+    {
+        cancel();
+        return;
+    }
+
+    if (canDismissOnClickOutside && mouseJustPressed && !isInside(blueprintRenameModalRect, mouseX, mouseY))
+    {
+        cancel();
     }
 }
 
@@ -6111,6 +6251,25 @@ void EditorUI::renderPrefabShelf(
         TextStyle::Small
     );
 
+    // "+ Save" Blueprint button in header
+    const SDL_Rect saveBpRect{ sx + shelfW - 72, sy + 3, 46, 16 };
+    const bool overSaveBp = !hasBlockingOverlay() && isInside(saveBpRect, mouseX, mouseY);
+    if (shelfW >= 152)
+    {
+        if (drawPillButton(sdl, saveBpRect, "+ Save", false, SDL_Color{ 118, 134, 242, 255 }, true))
+        {
+            actions.saveBlueprintRequested = true;
+            draggingShelfPrefabId = -1;
+            shelfMoving = false;
+            shelfResizing = false;
+            return;
+        }
+        if (overSaveBp)
+        {
+            queueTooltip(saveBpRect.x - 140, sy - 50, "Save Blueprint", "Saves the selected connected contraption (or scene) into blueprints/*.json for drag-and-drop reuse.");
+        }
+    }
+
     // Close ("x") button in header
     const SDL_Rect closeRect{ sx + shelfW - 22, sy + 3, 18, 16 };
     const bool overClose = !hasBlockingOverlay() && isInside(closeRect, mouseX, mouseY);
@@ -6123,9 +6282,9 @@ void EditorUI::renderPrefabShelf(
         return;
     }
 
-    // Begin moving shelf when grabbing header strip (outside close button)
-    const SDL_Rect moveHandle{ sx + 1, sy + 1, shelfW - 26, kHdrH - 1 };
-    const bool overMove = !hasBlockingOverlay() && !overClose && isInside(moveHandle, mouseX, mouseY);
+    // Begin moving shelf when grabbing header strip (outside buttons)
+    const SDL_Rect moveHandle{ sx + 1, sy + 1, shelfW - ((shelfW >= 152) ? 76 : 26), kHdrH - 1 };
+    const bool overMove = !hasBlockingOverlay() && !overClose && !(shelfW >= 152 && overSaveBp) && isInside(moveHandle, mouseX, mouseY);
     if (overMove && !shelfResizing && draggingShelfPrefabId < 0)
     {
         queueTooltip(sx, sy - 42, "Move Prefab Shelf", "Drag this bar to move the shelf anywhere in the sandbox.");
@@ -6137,11 +6296,13 @@ void EditorUI::renderPrefabShelf(
         }
     }
 
-    // Responsive wrapped tile grid with vertical scroll
+    // Responsive wrapped tile grid with vertical scroll (10 built-ins + custom blueprints)
+    const int bpCount = static_cast<int>(state.customBlueprintNames.size());
+    const int totalTiles = 10 + bpCount;
     const SDL_Rect baseContent{ sx + kPad, sy + kHdrH + kPad, shelfW - kPad * 2, std::max(0, shelfH - kHdrH - kPad * 2) };
     const int availNoBar = std::max(kMinTileW, baseContent.w);
-    const int colsNoBar = std::clamp((availNoBar + kGap) / (kMinTileW + kGap), 1, 10);
-    const int rowsNoBar = (10 + colsNoBar - 1) / colsNoBar;
+    const int colsNoBar = std::clamp((availNoBar + kGap) / (kMinTileW + kGap), 1, std::max(1, totalTiles));
+    const int rowsNoBar = (totalTiles + colsNoBar - 1) / colsNoBar;
     const int heightNoBar = rowsNoBar * kTileH + std::max(0, rowsNoBar - 1) * kGap;
     const bool needsScroll = (heightNoBar > baseContent.h);
 
@@ -6150,16 +6311,17 @@ void EditorUI::renderPrefabShelf(
     prefabShelfContentRect = contentRect;
 
     const int availW = std::max(kMinTileW, contentRect.w);
-    const int cols = std::clamp((availW + kGap) / (kMinTileW + kGap), 1, 10);
-    const int rows = (10 + cols - 1) / cols;
+    const int cols = std::clamp((availW + kGap) / (kMinTileW + kGap), 1, std::max(1, totalTiles));
+    const int rows = (totalTiles + cols - 1) / cols;
     const int tileW = std::max(kMinTileW, (availW - (cols - 1) * kGap) / cols);
     shelfContentHeight = rows * kTileH + std::max(0, rows - 1) * kGap;
 
     const int maxShelfScroll = std::max(0, shelfContentHeight - contentRect.h);
     shelfScrollPx = std::clamp(shelfScrollPx, 0, maxShelfScroll);
 
+    const SDL_Color bpAccent{ 118, 134, 242, 255 };
     SDL_RenderSetClipRect(sdl, &contentRect);
-    for (int i = 0; i < 10; ++i)
+    for (int i = 0; i < totalTiles; ++i)
     {
         const int col = i % cols;
         const int row = i / cols;
@@ -6169,15 +6331,25 @@ void EditorUI::renderPrefabShelf(
         {
             continue;
         }
-        const ShelfItem& it = items[i];
+        const bool isBlueprint = (i >= 10);
+        const int tileId = isBlueprint ? (100 + (i - 10)) : items[i].id;
+        const int iconId = isBlueprint ? 10 : items[i].id;
+        const SDL_Color accent = isBlueprint ? bpAccent : items[i].accent;
+        std::string label = isBlueprint ? state.customBlueprintNames[static_cast<std::size_t>(i - 10)] : items[i].label;
+        const std::string fullName = label;
+        while (label.size() > 3 && textRenderer.measureWidth(label, TextStyle::Small) > tileW - 6)
+        {
+            label.pop_back();
+        }
+
         const SDL_Rect tile{ tx, ty, tileW, kTileH };
         const bool visibleInside = isInside(contentRect, mouseX, mouseY);
         const bool hovered = !hasBlockingOverlay() && !shelfMoving && !shelfResizing && visibleInside && isInside(tile, mouseX, mouseY);
-        const bool isDraggingThis = (draggingShelfPrefabId == it.id);
+        const bool isDraggingThis = (draggingShelfPrefabId == tileId);
 
         if (isDraggingThis)
         {
-            SDL_SetRenderDrawColor(sdl, it.accent.r, it.accent.g, it.accent.b, 200);
+            SDL_SetRenderDrawColor(sdl, accent.r, accent.g, accent.b, 200);
         }
         else if (hovered)
         {
@@ -6193,20 +6365,20 @@ void EditorUI::renderPrefabShelf(
 
         SDL_SetRenderDrawColor(
             sdl,
-            (hovered || isDraggingThis) ? it.accent.r : (lightTheme ? 188 : 58),
-            (hovered || isDraggingThis) ? it.accent.g : (lightTheme ? 198 : 64),
-            (hovered || isDraggingThis) ? it.accent.b : (lightTheme ? 214 : 74),
+            (hovered || isDraggingThis) ? accent.r : (lightTheme ? 188 : 58),
+            (hovered || isDraggingThis) ? accent.g : (lightTheme ? 198 : 64),
+            (hovered || isDraggingThis) ? accent.b : (lightTheme ? 214 : 74),
             255
         );
         SDL_RenderDrawRect(sdl, &tile);
 
         const SDL_Rect iconBox{ tx + (tileW - 42) / 2, ty + 2, 42, 26 };
-        drawPrefabMiniIcon(sdl, it.id, iconBox, isDraggingThis ? SDL_Color{ 255, 255, 255, 255 } : it.accent);
-        const int lw = textRenderer.measureWidth(it.label, TextStyle::Small);
+        drawPrefabMiniIcon(sdl, iconId, iconBox, isDraggingThis ? SDL_Color{ 255, 255, 255, 255 } : accent);
+        const int lw = textRenderer.measureWidth(label, TextStyle::Small);
         textRenderer.drawText(
             tx + (tileW - lw) / 2,
             ty + 28,
-            it.label,
+            label,
             isDraggingThis
                 ? SDL_Color{ 255, 255, 255, 255 }
                 : (lightTheme ? SDL_Color{ 36, 48, 66, 255 } : SDL_Color{ 212, 220, 232, 255 }),
@@ -6215,12 +6387,63 @@ void EditorUI::renderPrefabShelf(
 
         if (hovered)
         {
-            queueTooltip(tx, sy - 64, std::string("Drag: ") + it.label, "Drag onto the canvas to drop anywhere, or click to spawn.");
-            if (mouseJustPressed && draggingShelfPrefabId < 0)
+            bool overBpMicro = false;
+            if (isBlueprint && !shelfMoving && !shelfResizing && draggingShelfPrefabId < 0)
             {
-                draggingShelfPrefabId = it.id;
-                shelfDragStartX = mouseX;
-                shelfDragStartY = mouseY;
+                const int bpIdx = i - 10;
+                const SDL_Rect renBtn{ tx + 2, ty + 2, 15, 14 };
+                const SDL_Rect delBtn{ tx + tileW - 17, ty + 2, 15, 14 };
+                const bool overRen = isInside(renBtn, mouseX, mouseY);
+                const bool overDel = isInside(delBtn, mouseX, mouseY);
+                if (overRen || overDel)
+                {
+                    overBpMicro = true;
+                }
+                // Rename ("R") micro-button
+                SDL_SetRenderDrawColor(sdl, overRen ? 71 : 42, overRen ? 128 : 54, overRen ? 224 : 74, 235);
+                SDL_RenderFillRect(sdl, &renBtn);
+                textRenderer.drawText(renBtn.x + 4, renBtn.y + 1, "R", SDL_Color{ 255, 255, 255, 255 }, TextStyle::Small);
+
+                // Delete ("x") micro-button
+                SDL_SetRenderDrawColor(sdl, overDel ? 218 : 132, overDel ? 62 : 48, overDel ? 68 : 52, 235);
+                SDL_RenderFillRect(sdl, &delBtn);
+                textRenderer.drawText(delBtn.x + 4, delBtn.y + 1, "x", SDL_Color{ 255, 255, 255, 255 }, TextStyle::Small);
+
+                if (overRen)
+                {
+                    queueTooltip(tx, sy - 50, "Rename Blueprint", "Click R to rename " + fullName + ".");
+                    if (mouseJustPressed)
+                    {
+                        blueprintRenameOpen = true;
+                        blueprintRenameTargetIdx = bpIdx;
+                        blueprintRenameBuffer = fullName;
+                        blueprintRenameCommitRequested = false;
+                        SDL_StartTextInput();
+                    }
+                }
+                else if (overDel)
+                {
+                    queueTooltip(tx, sy - 50, "Delete Blueprint", "Permanently remove blueprints/" + fullName + ".json.");
+                    if (mouseJustPressed)
+                    {
+                        actions.deleteBlueprintIndex = bpIdx;
+                    }
+                }
+            }
+            if (!overBpMicro)
+            {
+                queueTooltip(
+                    tx,
+                    sy - 64,
+                    (isBlueprint ? "Blueprint: " : "Drag: ") + fullName,
+                    isBlueprint ? "Drag to spawn, click R to rename, or x to delete." : "Drag onto the canvas to drop anywhere, or click to spawn."
+                );
+                if (mouseJustPressed && draggingShelfPrefabId < 0)
+                {
+                    draggingShelfPrefabId = tileId;
+                    shelfDragStartX = mouseX;
+                    shelfDragStartY = mouseY;
+                }
             }
         }
     }
@@ -6297,7 +6520,13 @@ void EditorUI::renderPrefabShelf(
     // Handle active tile drag ghost preview & drop release
     if (draggingShelfPrefabId >= 0)
     {
-        const ShelfItem& active = items[std::clamp(draggingShelfPrefabId, 0, 9)];
+        const bool isDragBp = (draggingShelfPrefabId >= 100);
+        const int bpIdx = draggingShelfPrefabId - 100;
+        const bool validBp = isDragBp && bpIdx >= 0 && bpIdx < static_cast<int>(state.customBlueprintNames.size());
+        const SDL_Color activeAccent = isDragBp ? bpAccent : items[std::clamp(draggingShelfPrefabId, 0, 9)].accent;
+        const int activeIconId = isDragBp ? 10 : items[std::clamp(draggingShelfPrefabId, 0, 9)].id;
+        const std::string activeLabel = validBp ? state.customBlueprintNames[static_cast<std::size_t>(bpIdx)] : items[std::clamp(draggingShelfPrefabId, 0, 9)].label;
+
         const bool overCanvas = isInside(canvas, mouseX, mouseY) && !isInside(prefabShelfRect, mouseX, mouseY) &&
                                 !(replayBarRect.w > 0 && isInside(replayBarRect, mouseX, mouseY));
         const int dragDist = std::abs(mouseX - shelfDragStartX) + std::abs(mouseY - shelfDragStartY);
@@ -6306,15 +6535,15 @@ void EditorUI::renderPrefabShelf(
         {
             if (dragDist >= 8)
             {
-                const SDL_Color gCol = overCanvas ? active.accent : SDL_Color{ 196, 72, 76, 220 };
+                const SDL_Color gCol = overCanvas ? activeAccent : SDL_Color{ 196, 72, 76, 220 };
                 const SDL_Rect ghost{ mouseX - 28, mouseY - 22, 56, 44 };
                 SDL_SetRenderDrawColor(sdl, gCol.r, gCol.g, gCol.b, overCanvas ? 58 : 40);
                 SDL_RenderFillRect(sdl, &ghost);
                 SDL_SetRenderDrawColor(sdl, gCol.r, gCol.g, gCol.b, 240);
                 SDL_RenderDrawRect(sdl, &ghost);
-                drawPrefabMiniIcon(sdl, active.id, SDL_Rect{ ghost.x + 8, ghost.y + 4, 40, 26 }, SDL_Color{ 255, 255, 255, 240 });
+                drawPrefabMiniIcon(sdl, activeIconId, SDL_Rect{ ghost.x + 8, ghost.y + 4, 40, 26 }, SDL_Color{ 255, 255, 255, 240 });
 
-                const std::string tag = overCanvas ? (std::string("Drop ") + active.label) : "Cancel";
+                const std::string tag = overCanvas ? (std::string("Drop ") + activeLabel) : "Cancel";
                 const int tw = textRenderer.measureWidth(tag, TextStyle::Small) + 10;
                 const SDL_Rect tagBg{ mouseX - tw / 2, ghost.y + ghost.h + 4, tw, 17 };
                 SDL_SetRenderDrawColor(sdl, 20, 24, 30, 220);
@@ -6326,25 +6555,35 @@ void EditorUI::renderPrefabShelf(
         {
             if (dragDist >= 8 && overCanvas)
             {
-                actions.dropShelfPrefabId = active.id;
+                actions.dropShelfPrefabId = draggingShelfPrefabId;
                 actions.dropShelfScreenX = mouseX;
                 actions.dropShelfScreenY = mouseY;
             }
             else if (dragDist < 8)
             {
-                switch (active.id)
+                if (validBp)
                 {
-                case 0: actions.spawnRocketTemplate = true; break;
-                case 1: actions.spawnRoverTemplate = true; break;
-                case 2: actions.spawnRagdollTemplate = true; break;
-                case 3: actions.spawnRobotArmTemplate = true; break;
-                case 4: actions.spawnExplosiveBarrel = true; break;
-                default:
-                    if (active.clickPrefab != PrefabPlacementType::None)
+                    actions.dropShelfPrefabId = draggingShelfPrefabId;
+                    actions.dropShelfScreenX = canvas.x + canvas.w / 2;
+                    actions.dropShelfScreenY = canvas.y + canvas.h / 2;
+                }
+                else
+                {
+                    const ShelfItem& active = items[std::clamp(draggingShelfPrefabId, 0, 9)];
+                    switch (active.id)
                     {
-                        state.pendingPrefab = active.clickPrefab;
+                    case 0: actions.spawnRocketTemplate = true; break;
+                    case 1: actions.spawnRoverTemplate = true; break;
+                    case 2: actions.spawnRagdollTemplate = true; break;
+                    case 3: actions.spawnRobotArmTemplate = true; break;
+                    case 4: actions.spawnExplosiveBarrel = true; break;
+                    default:
+                        if (active.clickPrefab != PrefabPlacementType::None)
+                        {
+                            state.pendingPrefab = active.clickPrefab;
+                        }
+                        break;
                     }
-                    break;
                 }
             }
             draggingShelfPrefabId = -1;
@@ -7012,6 +7251,7 @@ EditorActions EditorUI::render(
     const bool paletteWasOpenAtFrameStart = commandPaletteOpen;
     const bool triggerGraphWasOpenAtFrameStart = triggerGraphOpen;
     const bool pieWasOpenAtFrameStart = radialPieOpen;
+    const bool bpRenameWasOpenAtFrameStart = blueprintRenameOpen;
     const int menuWasOpenAtFrameStart = openMenuIndex;
     const StudioTab prevActiveTab = state.activeTab;
     lightTheme = state.lightMode;
@@ -7499,6 +7739,7 @@ EditorActions EditorUI::render(
         paletteWasOpenAtFrameStart
     );
     renderRadialPieMenu(sdl, state, actions, pieWasOpenAtFrameStart);
+    renderBlueprintRenameModal(sdl, actions, bpRenameWasOpenAtFrameStart);
     renderTooltipOverlay(sdl);
 
     return actions;

@@ -3210,6 +3210,332 @@ int main()
         }
         StudioSettings lastSavedSettings;
         lastSavedSettings.captureFrom(viewState);
+        std::vector<std::string> customBlueprintPaths;
+        auto refreshBlueprints = [&]()
+        {
+            customBlueprintPaths.clear();
+            viewState.customBlueprintNames.clear();
+            std::error_code ec;
+            if (!std::filesystem::exists("blueprints", ec))
+            {
+                return;
+            }
+            std::vector<std::filesystem::path> files;
+            for (const auto& entry : std::filesystem::directory_iterator("blueprints", ec))
+            {
+                if (entry.is_regular_file() && entry.path().extension() == ".json")
+                {
+                    files.push_back(entry.path());
+                }
+            }
+            std::sort(files.begin(), files.end());
+            for (const auto& p : files)
+            {
+                customBlueprintPaths.push_back(p.string());
+                viewState.customBlueprintNames.push_back(p.stem().string());
+            }
+        };
+        refreshBlueprints();
+
+        auto cloneBodyAt = [](PhysicsWorld& dstWorld, std::vector<RigidBody>& dstBodies, const RigidBody& src, const Vector2& targetPos) -> RigidBody*
+        {
+            RigidBody* copy = duplicateBodyCopy(dstWorld, dstBodies, src);
+            if (copy != nullptr)
+            {
+                copy->setPosition(targetPos);
+                copy->setVelocity(Vector2(0.0f, 0.0f));
+                copy->setAngularVelocity(0.0f);
+            }
+            return copy;
+        };
+
+        auto saveSelectionAsBlueprint = [&]()
+        {
+            std::unordered_set<const RigidBody*> group;
+            if (selectedBody != nullptr && !removedBodies.contains(selectedBody))
+            {
+                std::vector<const RigidBody*> queue{ selectedBody };
+                group.insert(selectedBody);
+                auto visitEdge = [&](const RigidBody* a, const RigidBody* b)
+                {
+                    if (a == nullptr || b == nullptr || removedBodies.contains(a) || removedBodies.contains(b)) return;
+                    if (a == selectedBody || group.contains(a))
+                    {
+                        if (!group.contains(b) && b->isDynamic()) { group.insert(b); queue.push_back(b); }
+                    }
+                    if (b == selectedBody || group.contains(b))
+                    {
+                        if (!group.contains(a) && a->isDynamic()) { group.insert(a); queue.push_back(a); }
+                    }
+                };
+                for (std::size_t qi = 0; qi < queue.size(); ++qi)
+                {
+                    for (const DistanceJoint* j : world.getDistanceJoints()) if (!j->isBroken()) visitEdge(j->getBodyA(), j->getBodyB());
+                    for (const RevoluteJoint* j : world.getRevoluteJoints()) if (!j->isBroken()) visitEdge(j->getBodyA(), j->getBodyB());
+                    for (const WeldJoint* j : world.getWeldJoints()) if (!j->isBroken()) visitEdge(j->getBodyA(), j->getBodyB());
+                    for (const PrismaticJoint* j : world.getPrismaticJoints()) visitEdge(j->getBodyA(), j->getBodyB());
+                    for (const WheelJoint* j : world.getWheelJoints()) visitEdge(j->getBodyA(), j->getBodyB());
+                }
+            }
+            else
+            {
+                for (const RigidBody* b : world.getBodies())
+                {
+                    if (b != nullptr && !removedBodies.contains(b))
+                    {
+                        group.insert(b);
+                    }
+                }
+            }
+            if (group.empty())
+            {
+                setToast("No objects to save as blueprint");
+                return;
+            }
+
+            Vector2 center(0.0f, 0.0f);
+            for (const RigidBody* b : group) center += b->getPosition();
+            center = center * (1.0f / static_cast<float>(group.size()));
+
+            SerializedSceneData bpData;
+            bpData.clearAndReserve(group.size() + 8, 64, 8, 4, 32, 4, 8, 4, 16);
+            PhysicsWorld bpWorld;
+            bpWorld.setGravity(world.getGravity());
+            std::unordered_map<const RigidBody*, RigidBody*> remap;
+            std::unordered_map<const RigidBody*, int> indexMap;
+            std::vector<SceneSurfaceTag> bpTags;
+
+            for (const RigidBody* src : group)
+            {
+                if (RigidBody* cloned = cloneBodyAt(bpWorld, bpData.bodies, *src, src->getPosition() - center))
+                {
+                    remap[src] = cloned;
+                    const int idx = static_cast<int>(bpData.bodies.size() - 1);
+                    indexMap[src] = idx;
+                    if (conveyorSpeeds.contains(src) || oneWayPlatforms.contains(src))
+                    {
+                        SceneSurfaceTag tag;
+                        tag.bodyIndex = idx;
+                        tag.conveyorSpeed = conveyorSpeeds.contains(src) ? conveyorSpeeds.at(src) : 0.0f;
+                        tag.oneWayPlatform = oneWayPlatforms.contains(src);
+                        bpTags.push_back(tag);
+                    }
+                }
+            }
+
+            for (const DistanceJoint* j : world.getDistanceJoints())
+            {
+                if (!j->isBroken() && remap.contains(j->getBodyA()) && remap.contains(j->getBodyB()))
+                {
+                    bpData.distanceJoints.emplace_back(remap[j->getBodyA()], remap[j->getBodyB()], j->getWorldAnchorA() - center, j->getWorldAnchorB() - center, j->getFrequencyHz(), j->getDampingRatio(), j->shouldCollideConnected());
+                    bpData.distanceJoints.back().setRestLength(j->getRestLength());
+                    bpData.distanceJoints.back().setMaxForce(j->getMaxForce());
+                    bpWorld.addDistanceJoint(&bpData.distanceJoints.back());
+                }
+            }
+            for (const RevoluteJoint* j : world.getRevoluteJoints())
+            {
+                if (!j->isBroken() && remap.contains(j->getBodyA()) && remap.contains(j->getBodyB()))
+                {
+                    bpData.revoluteJoints.emplace_back(remap[j->getBodyA()], remap[j->getBodyB()], j->getWorldAnchorA() - center, j->shouldCollideConnected());
+                    RevoluteJoint& dst = bpData.revoluteJoints.back();
+                    dst.enableMotor(j->isMotorEnabled());
+                    dst.setMotorSpeed(j->getMotorSpeed());
+                    dst.setMaxMotorTorque(j->getMaxMotorTorque());
+                    dst.enableLimit(j->isLimitEnabled());
+                    dst.setLimits(j->getLowerLimit(), j->getUpperLimit());
+                    dst.setMaxForce(j->getMaxForce());
+                    dst.setMaxTorque(j->getMaxTorque());
+                    bpWorld.addRevoluteJoint(&dst);
+                }
+            }
+            for (const WeldJoint* j : world.getWeldJoints())
+            {
+                if (!j->isBroken() && remap.contains(j->getBodyA()) && remap.contains(j->getBodyB()))
+                {
+                    bpData.weldJoints.emplace_back(remap[j->getBodyA()], remap[j->getBodyB()], j->getWorldAnchorA() - center, j->getFrequencyHz(), j->getDampingRatio(), j->shouldCollideConnected());
+                    bpData.weldJoints.back().setMaxForce(j->getMaxForce());
+                    bpData.weldJoints.back().setMaxTorque(j->getMaxTorque());
+                    bpData.weldJoints.back().setStickyBond(j->isStickyBond());
+                    bpWorld.addWeldJoint(&bpData.weldJoints.back());
+                }
+            }
+            for (const PrismaticJoint* j : world.getPrismaticJoints())
+            {
+                if (remap.contains(j->getBodyA()) && remap.contains(j->getBodyB()))
+                {
+                    bpData.prismaticJoints.emplace_back(remap[j->getBodyA()], remap[j->getBodyB()], j->getWorldAnchorA() - center, j->getWorldAxis(), j->shouldCollideConnected());
+                    PrismaticJoint& dst = bpData.prismaticJoints.back();
+                    dst.enableLimit(j->isLimitEnabled());
+                    dst.setLimits(j->getLowerLimit(), j->getUpperLimit());
+                    dst.enableMotor(j->isMotorEnabled());
+                    dst.setMotorSpeed(j->getMotorSpeed());
+                    dst.setMaxMotorForce(j->getMaxMotorForce());
+                    bpWorld.addPrismaticJoint(&dst);
+                }
+            }
+            for (const WheelJoint* j : world.getWheelJoints())
+            {
+                if (remap.contains(j->getBodyA()) && remap.contains(j->getBodyB()))
+                {
+                    bpData.wheelJoints.emplace_back(remap[j->getBodyA()], remap[j->getBodyB()], j->getWorldAnchorA() - center, j->getWorldAxis(), j->getFrequencyHz(), j->getDampingRatio(), j->shouldCollideConnected());
+                    WheelJoint& dst = bpData.wheelJoints.back();
+                    dst.enableLimit(j->isLimitEnabled());
+                    dst.setLimits(j->getLowerLimit(), j->getUpperLimit());
+                    dst.enableMotor(j->isMotorEnabled());
+                    dst.setMotorSpeed(j->getMotorSpeed());
+                    dst.setMaxMotorTorque(j->getMaxMotorTorque());
+                    bpWorld.addWheelJoint(&dst);
+                }
+            }
+            for (const PhysicsWorld::BodyThruster* t : world.getThrusters())
+            {
+                if (t != nullptr && remap.contains(t->body))
+                {
+                    PhysicsWorld::BodyThruster nt = *t;
+                    nt.body = remap[t->body];
+                    bpData.thrusters.push_back(nt);
+                    bpWorld.addThruster(&bpData.thrusters.back());
+                }
+            }
+
+            std::error_code ec;
+            std::filesystem::create_directories("blueprints", ec);
+            int bpNum = 1;
+            std::string bpPath;
+            do
+            {
+                std::ostringstream oss;
+                oss << "blueprints/bp_" << std::setw(3) << std::setfill('0') << bpNum++ << ".json";
+                bpPath = oss.str();
+            } while (std::filesystem::exists(bpPath, ec) && bpNum < 1000);
+
+            std::string err;
+            if (SceneSerializer::saveToFile(bpPath, bpWorld, bpTags, &err))
+            {
+                refreshBlueprints();
+                setToast("Saved " + bpPath + " (" + std::to_string(bpData.bodies.size()) + " body/ies)");
+            }
+            else
+            {
+                setToast("Blueprint save failed: " + err);
+            }
+        };
+
+        auto spawnBlueprintAt = [&](const std::string& bpPath, const Vector2& dropPos)
+        {
+            SerializedSceneData tmpData;
+            PhysicsWorld tmpWorld;
+            std::string err;
+            if (!SceneSerializer::loadFromFile(bpPath, tmpWorld, tmpData, nullptr, &err))
+            {
+                setToast("Blueprint load failed: " + err);
+                return;
+            }
+            std::unordered_map<const RigidBody*, RigidBody*> remap;
+            RigidBody* firstSpawned = nullptr;
+            for (const RigidBody& src : tmpData.bodies)
+            {
+                if (bodies.size() >= bodies.capacity()) break;
+                if (RigidBody* cloned = cloneBodyAt(world, bodies, src, src.getPosition() + dropPos))
+                {
+                    remap[&src] = cloned;
+                    if (firstSpawned == nullptr) firstSpawned = cloned;
+                }
+            }
+            for (const SceneSurfaceTag& tag : tmpData.surfaceTags)
+            {
+                if (tag.bodyIndex >= 0 && tag.bodyIndex < static_cast<int>(tmpData.bodies.size()))
+                {
+                    const RigidBody* orig = &tmpData.bodies[static_cast<std::size_t>(tag.bodyIndex)];
+                    if (remap.contains(orig))
+                    {
+                        if (std::fabs(tag.conveyorSpeed) > 1e-4f) conveyorSpeeds[remap[orig]] = tag.conveyorSpeed;
+                        if (tag.oneWayPlatform) oneWayPlatforms.insert(remap[orig]);
+                    }
+                }
+            }
+            for (const DistanceJoint& j : tmpData.distanceJoints)
+            {
+                if (distanceJoints.size() < distanceJoints.capacity() && remap.contains(j.getBodyA()) && remap.contains(j.getBodyB()))
+                {
+                    distanceJoints.emplace_back(remap[j.getBodyA()], remap[j.getBodyB()], j.getWorldAnchorA() + dropPos, j.getWorldAnchorB() + dropPos, j.getFrequencyHz(), j.getDampingRatio(), j.shouldCollideConnected());
+                    distanceJoints.back().setRestLength(j.getRestLength());
+                    distanceJoints.back().setMaxForce(j.getMaxForce());
+                    world.addDistanceJoint(&distanceJoints.back());
+                }
+            }
+            for (const RevoluteJoint& j : tmpData.revoluteJoints)
+            {
+                if (revoluteJoints.size() < revoluteJoints.capacity() && remap.contains(j.getBodyA()) && remap.contains(j.getBodyB()))
+                {
+                    revoluteJoints.emplace_back(remap[j.getBodyA()], remap[j.getBodyB()], j.getWorldAnchorA() + dropPos, j.shouldCollideConnected());
+                    RevoluteJoint& dst = revoluteJoints.back();
+                    dst.enableMotor(j.isMotorEnabled());
+                    dst.setMotorSpeed(j.getMotorSpeed());
+                    dst.setMaxMotorTorque(j.getMaxMotorTorque());
+                    dst.enableLimit(j.isLimitEnabled());
+                    dst.setLimits(j.getLowerLimit(), j.getUpperLimit());
+                    dst.setMaxForce(j.getMaxForce());
+                    dst.setMaxTorque(j.getMaxTorque());
+                    world.addRevoluteJoint(&dst);
+                }
+            }
+            for (const WeldJoint& j : tmpData.weldJoints)
+            {
+                if (weldJoints.size() < weldJoints.capacity() && remap.contains(j.getBodyA()) && remap.contains(j.getBodyB()))
+                {
+                    weldJoints.emplace_back(remap[j.getBodyA()], remap[j.getBodyB()], j.getWorldAnchorA() + dropPos, j.getFrequencyHz(), j.getDampingRatio(), j.shouldCollideConnected());
+                    weldJoints.back().setMaxForce(j.getMaxForce());
+                    weldJoints.back().setMaxTorque(j.getMaxTorque());
+                    weldJoints.back().setStickyBond(j.isStickyBond());
+                    world.addWeldJoint(&weldJoints.back());
+                }
+            }
+            for (const PrismaticJoint& j : tmpData.prismaticJoints)
+            {
+                if (prismaticJoints.size() < prismaticJoints.capacity() && remap.contains(j.getBodyA()) && remap.contains(j.getBodyB()))
+                {
+                    prismaticJoints.emplace_back(remap[j.getBodyA()], remap[j.getBodyB()], j.getWorldAnchorA() + dropPos, j.getWorldAxis(), j.shouldCollideConnected());
+                    PrismaticJoint& dst = prismaticJoints.back();
+                    dst.enableLimit(j.isLimitEnabled());
+                    dst.setLimits(j.getLowerLimit(), j.getUpperLimit());
+                    dst.enableMotor(j.isMotorEnabled());
+                    dst.setMotorSpeed(j.getMotorSpeed());
+                    dst.setMaxMotorForce(j.getMaxMotorForce());
+                    world.addPrismaticJoint(&dst);
+                }
+            }
+            for (const WheelJoint& j : tmpData.wheelJoints)
+            {
+                if (wheelJoints.size() < wheelJoints.capacity() && remap.contains(j.getBodyA()) && remap.contains(j.getBodyB()))
+                {
+                    wheelJoints.emplace_back(remap[j.getBodyA()], remap[j.getBodyB()], j.getWorldAnchorA() + dropPos, j.getWorldAxis(), j.getFrequencyHz(), j.getDampingRatio(), j.shouldCollideConnected());
+                    WheelJoint& dst = wheelJoints.back();
+                    dst.enableLimit(j.isLimitEnabled());
+                    dst.setLimits(j.getLowerLimit(), j.getUpperLimit());
+                    dst.enableMotor(j.isMotorEnabled());
+                    dst.setMotorSpeed(j.getMotorSpeed());
+                    dst.setMaxMotorTorque(j.getMaxMotorTorque());
+                    world.addWheelJoint(&dst);
+                }
+            }
+            for (const PhysicsWorld::BodyThruster& t : tmpData.thrusters)
+            {
+                if (thrusters.size() < thrusters.capacity() && remap.contains(t.body))
+                {
+                    PhysicsWorld::BodyThruster nt = t;
+                    nt.body = remap[t.body];
+                    thrusters.push_back(nt);
+                    world.addThruster(&thrusters.back());
+                }
+            }
+            if (firstSpawned != nullptr)
+            {
+                selectedBody = firstSpawned;
+                setToast("Spawned blueprint (" + std::to_string(remap.size()) + " body/ies)");
+            }
+        };
         printControls();
 
         Uint64 previousTime = SDL_GetPerformanceCounter();
@@ -3225,6 +3551,7 @@ int main()
             {
                 const bool paletteWasOpen = editorUI.isCommandPaletteOpen();
                 const bool pieWasOpen = editorUI.isRadialPieOpen();
+                const bool bpRenameWasOpen = editorUI.isBlueprintRenameOpen();
                 editorUI.handleEvent(event);
 
                 if (event.type == SDL_QUIT)
@@ -3232,7 +3559,8 @@ int main()
                     running = false;
                 }
                 else if ((paletteWasOpen || editorUI.isCommandPaletteOpen() ||
-                          pieWasOpen || editorUI.isRadialPieOpen()) &&
+                          pieWasOpen || editorUI.isRadialPieOpen() ||
+                          bpRenameWasOpen || editorUI.isBlueprintRenameOpen()) &&
                          (event.type == SDL_KEYDOWN ||
                           event.type == SDL_KEYUP ||
                           event.type == SDL_TEXTINPUT ||
@@ -7068,7 +7396,71 @@ int main()
                     setToast("Spawned 2-Stage Rocket Assembly");
                 }
             }
-            if (actions.dropShelfPrefabId >= 0)
+            if (actions.saveBlueprintRequested)
+            {
+                saveSelectionAsBlueprint();
+            }
+            if (actions.deleteBlueprintIndex >= 0 &&
+                actions.deleteBlueprintIndex < static_cast<int>(customBlueprintPaths.size()))
+            {
+                const std::string delPath = customBlueprintPaths[static_cast<std::size_t>(actions.deleteBlueprintIndex)];
+                const std::string delName = viewState.customBlueprintNames[static_cast<std::size_t>(actions.deleteBlueprintIndex)];
+                std::error_code ec;
+                if (std::filesystem::remove(delPath, ec) && !ec)
+                {
+                    refreshBlueprints();
+                    setToast("Deleted blueprint: " + delName);
+                }
+                else
+                {
+                    setToast("Failed to delete blueprint: " + delName);
+                }
+            }
+            if (actions.renameBlueprintIndex >= 0 &&
+                actions.renameBlueprintIndex < static_cast<int>(customBlueprintPaths.size()) &&
+                !actions.renameBlueprintNewName.empty())
+            {
+                const std::filesystem::path oldPath = customBlueprintPaths[static_cast<std::size_t>(actions.renameBlueprintIndex)];
+                const std::filesystem::path newPath = oldPath.parent_path() / (actions.renameBlueprintNewName + ".json");
+                std::error_code ec;
+                if (oldPath == newPath)
+                {
+                    // unchanged
+                }
+                else if (std::filesystem::exists(newPath, ec))
+                {
+                    setToast("A blueprint named \"" + actions.renameBlueprintNewName + "\" already exists");
+                }
+                else
+                {
+                    std::filesystem::rename(oldPath, newPath, ec);
+                    if (!ec)
+                    {
+                        refreshBlueprints();
+                        setToast("Renamed blueprint to: " + actions.renameBlueprintNewName);
+                    }
+                    else
+                    {
+                        setToast("Rename failed for: " + actions.renameBlueprintNewName);
+                    }
+                }
+            }
+            if (actions.dropShelfPrefabId >= 100)
+            {
+                const int bpIdx = actions.dropShelfPrefabId - 100;
+                if (bpIdx >= 0 && bpIdx < static_cast<int>(customBlueprintPaths.size()))
+                {
+                    recordUndoSnapshot();
+                    Vector2 wp = renderer.screenToWorld(actions.dropShelfScreenX, actions.dropShelfScreenY);
+                    if (viewState.snapToGrid)
+                    {
+                        wp.x = std::round(wp.x * 2.0f) * 0.5f;
+                        wp.y = std::round(wp.y * 2.0f) * 0.5f;
+                    }
+                    spawnBlueprintAt(customBlueprintPaths[static_cast<std::size_t>(bpIdx)], wp);
+                }
+            }
+            else if (actions.dropShelfPrefabId >= 0)
             {
                 recordUndoSnapshot();
                 Vector2 wp = renderer.screenToWorld(actions.dropShelfScreenX, actions.dropShelfScreenY);

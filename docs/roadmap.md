@@ -20,7 +20,7 @@
 | **Stage 7** | Soft-body edge-capsule &amp; ring stabilization, two-sided chain fix, collidable joint links &amp; recoil | **Completed** |
 | **Tiers 1–4 (1–13)** | Kinematics, rocketry/orbits, fracture, slicing, adhesion, SPH, EM, portals, heat, triggers, IK, VFX | **Completed (13/13)** |
 | **Stage 8** | Showcase Labs (`Ctrl+8/9/0`), Light/Dark + Accent theme, `settings.json`, Command Palette, Node Graph, Pie Menu, Prefab Shelf, Heatmaps, Sparklines &amp; BMP Exports | **Completed (7/7)** |
-| **Stages 9–10** | Multi-Format Spatial Audio (`miniaudio` + `stb_vorbis`), Acoustic Ripples, Blueprints, A/B Compare, GIF Export, Streamlines, Onion-Skinning, Impact Cam &amp; Readout Pins | **In Progress (5/12)** |
+| **Stages 9–10** | Multi-Format Spatial Audio (`miniaudio` + `stb_vorbis`), Acoustic Ripples, Blueprints, A/B Compare, GIF Export, Streamlines, Onion-Skinning, Impact Cam &amp; Readout Pins | **In Progress (6/12)** |
 | **Phase 16** | 3D Math (`Vector3`, Quaternions), 3D Inertia, GJK/EPA &amp; 3D Viewport | **Planned** |
 
 ---
@@ -107,7 +107,7 @@
 - [x] **Step 5 — Acoustic Sound-Wave Visualizer Rings &amp; Audio Polish:** Expanding intensity-coded ripple rings from loud impacts/blasts/shatters, toggleable in `World`/`View`/`Ctrl+K`, plus anti-clipping/spam stress tuning.
 
 ### Stage 10 — Standout Creative &amp; Engineering Studio Features
-- [ ] **Step 6 — Physics Blueprints (Custom Saved Prefabs):** Save any selected contraption to `blueprints/*.json` and drag-and-drop it directly from the `Ctrl+P` Prefab Shelf across scenes.
+- [x] **Step 6 — Physics Blueprints (Custom Saved Prefabs):** Save any selected contraption to `blueprints/*.json` and drag-and-drop it directly from the `Ctrl+P` Prefab Shelf across scenes.
 - [ ] **Step 7 — Live Split-Screen A/B Comparison Mode:** Two synchronized side-by-side arenas from one snapshot with varied parameter(s) and live comparative delta telemetry.
 - [ ] **Step 8 — Animated GIF Clip Exporter:** Pure C++ zero-dependency GIF encoder inside the Replay scrubber exporting `captures/clip_NNN.gif`.
 - [ ] **Step 9 — Vector Field Streamlines &amp; Flow Visualizer:** Animated streamline ribbons/arrows across `GravityWell`, `MagneticField`, `FluidVolume`, and `TimeZone` fields.
