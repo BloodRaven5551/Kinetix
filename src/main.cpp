@@ -20,6 +20,7 @@
 #include "Physics/SimulationRecorder.h"
 #include "Renderer/EditorUI.h"
 #include "Renderer/ABCompareLab.h"
+#include "Renderer/ExperimentPins.h"
 #include "Renderer/FileDialog.h"
 #include "Renderer/GifWriter.h"
 #include "Renderer/Renderer.h"
@@ -3059,6 +3060,7 @@ int main()
         };
 
         SoundEngine soundEngine;
+        ExperimentPins experimentPins;
         const bool audioReady = soundEngine.init();
         bool inReplayAudioPlayback = false;
         soundEngine.setPlayCallback([&](SoundEvent ev, const std::string& customPath, const SoundPlayParams& params)
@@ -4067,6 +4069,11 @@ int main()
                     {
                         continue;
                     }
+                    if (event.button.button == SDL_BUTTON_LEFT &&
+                        experimentPins.handleMouseDown(event.button.x, event.button.y, viewState.showExperimentPins))
+                    {
+                        continue;
+                    }
 
                     const bool altPressed = (SDL_GetModState() & KMOD_ALT) != 0;
                     if (event.button.button == SDL_BUTTON_MIDDLE ||
@@ -4954,6 +4961,11 @@ int main()
                 }
                 else if (event.type == SDL_MOUSEMOTION)
                 {
+                    if (experimentPins.isDragging())
+                    {
+                        experimentPins.handleMouseMove(event.motion.x, event.motion.y, renderer);
+                        continue;
+                    }
                     if (isPanningCamera)
                     {
                         const float dxPx = static_cast<float>(event.motion.x - lastPanMouseX);
@@ -5210,6 +5222,11 @@ int main()
                 else if (event.type == SDL_MOUSEBUTTONUP &&
                          event.button.button == SDL_BUTTON_LEFT)
                 {
+                    if (experimentPins.isDragging())
+                    {
+                        experimentPins.handleMouseUp();
+                        continue;
+                    }
                     if (isSketchingFreehand)
                     {
                         isSketchingFreehand = false;
@@ -5677,6 +5694,7 @@ int main()
                         }
                     }
                     totalSimSeconds += kFixedDt;
+                    experimentPins.update(kFixedDt, world);
                     recorder.pushTelemetry(world, totalSimSeconds);
                     if (recorder.isRecording())
                     {
@@ -6159,6 +6177,30 @@ int main()
                     impactFocusWorld,
                     std::clamp(impactFocusAge / kImpactFocusDuration, 0.0f, 1.0f),
                     canvasRect
+                );
+            }
+            experimentPins.pruneIf([&](const RigidBody* b)
+            {
+                return removedBodies.contains(const_cast<RigidBody*>(b)) ||
+                       std::none_of(bodies.begin(), bodies.end(), [&](const RigidBody& rb) { return &rb == b; });
+            });
+            experimentPins.refreshLive(world);
+            viewState.selectedBodyPinned = experimentPins.isPinned(selectedBody);
+            viewState.experimentPinCount = experimentPins.count();
+            {
+                const SDL_Color pinAccColors[5] = {
+                    SDL_Color{ 71, 114, 179, 255 }, SDL_Color{ 217, 130, 43, 255 },
+                    SDL_Color{ 38, 162, 138, 255 }, SDL_Color{ 208, 72, 92, 255 },
+                    SDL_Color{ 132, 94, 212, 255 }
+                };
+                experimentPins.render(
+                    renderer.getSDLRenderer(),
+                    renderer,
+                    editorUI.getTextRenderer(),
+                    canvasRect,
+                    viewState.lightMode,
+                    pinAccColors[std::clamp(viewState.accentColorIndex, 0, 4)],
+                    viewState.showExperimentPins
                 );
             }
             for (const SliceFlash& sf : sliceFlashes)
@@ -8720,6 +8762,22 @@ int main()
             if (actions.toggleABCompare)
             {
                 abCompareLab.toggle();
+            }
+            if (actions.togglePinSelected && selectedBody != nullptr && !removedBodies.contains(selectedBody))
+            {
+                const bool pinned = experimentPins.togglePin(selectedBody, world);
+                viewState.showExperimentPins = true;
+                setToast(pinned ? "Pinned live readout callout" : "Unpinned readout callout");
+            }
+            if (actions.resetExperimentPinPeaks)
+            {
+                experimentPins.resetPeaks(nullptr);
+                setToast("Reset experiment pin peak markers");
+            }
+            if (actions.clearExperimentPins)
+            {
+                experimentPins.clear();
+                setToast("Cleared all experiment pins");
             }
             if (abCompareLab.isOpen())
             {

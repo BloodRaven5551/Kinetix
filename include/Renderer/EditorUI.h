@@ -174,6 +174,9 @@ struct EditorViewState
     bool showFieldStreamlines = true;
     bool showOnionSkin = false;
     bool cinematicImpactCam = false;
+    bool showExperimentPins = true;
+    bool selectedBodyPinned = false;
+    std::size_t experimentPinCount = 0;
     bool audioDeviceAvailable = true;
     float masterVolume = 0.72f;
     std::array<bool, 8> audioEventMuted{};
@@ -382,6 +385,9 @@ struct EditorActions
     bool previewSelectedSound = false;
     bool resetSelectedSound = false;
     bool toggleABCompare = false;
+    bool togglePinSelected = false;
+    bool resetExperimentPinPeaks = false;
+    bool clearExperimentPins = false;
 
     int requestedSelectedShape = -1;
     bool selectedMassChanged = false;

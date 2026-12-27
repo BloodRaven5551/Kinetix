@@ -47,6 +47,7 @@ struct StudioSettings
     bool showFieldStreamlines = true;
     bool showOnionSkin = false;
     bool cinematicImpactCam = false;
+    bool showExperimentPins = true;
     float masterVolume = 0.72f;
     std::array<bool, 8> audioEventMuted{};
     std::array<std::string, 8> audioCustomPaths{};
@@ -80,6 +81,7 @@ struct StudioSettings
         showFieldStreamlines = s.showFieldStreamlines;
         showOnionSkin = s.showOnionSkin;
         cinematicImpactCam = s.cinematicImpactCam;
+        showExperimentPins = s.showExperimentPins;
         masterVolume = std::clamp(s.masterVolume, 0.0f, 1.0f);
         audioEventMuted = s.audioEventMuted;
         audioCustomPaths = s.audioCustomPaths;
@@ -114,6 +116,7 @@ struct StudioSettings
         s.showFieldStreamlines = showFieldStreamlines;
         s.showOnionSkin = showOnionSkin;
         s.cinematicImpactCam = cinematicImpactCam;
+        s.showExperimentPins = showExperimentPins;
         s.masterVolume = std::clamp(masterVolume, 0.0f, 1.0f);
         s.audioEventMuted = audioEventMuted;
         s.audioCustomPaths = audioCustomPaths;
@@ -148,6 +151,7 @@ struct StudioSettings
                showFieldStreamlines == other.showFieldStreamlines &&
                showOnionSkin == other.showOnionSkin &&
                cinematicImpactCam == other.cinematicImpactCam &&
+               showExperimentPins == other.showExperimentPins &&
                std::fabs(masterVolume - other.masterVolume) < 0.001f &&
                audioEventMuted == other.audioEventMuted &&
                audioCustomPaths == other.audioCustomPaths;
@@ -189,6 +193,7 @@ struct StudioSettings
             << "  \"showFieldStreamlines\": " << b(showFieldStreamlines) << ",\n"
             << "  \"showOnionSkin\": " << b(showOnionSkin) << ",\n"
             << "  \"cinematicImpactCam\": " << b(cinematicImpactCam) << ",\n"
+            << "  \"showExperimentPins\": " << b(showExperimentPins) << ",\n"
             << "  \"masterVolume\": " << std::clamp(masterVolume, 0.0f, 1.0f) << ",\n";
         auto escapeStr = [](const std::string& raw)
         {
@@ -312,6 +317,7 @@ struct StudioSettings
             else if (key == "showFieldStreamlines") { showFieldStreamlines = parseBool(); parsedAny = true; }
             else if (key == "showOnionSkin") { showOnionSkin = parseBool(); parsedAny = true; }
             else if (key == "cinematicImpactCam") { cinematicImpactCam = parseBool(); parsedAny = true; }
+            else if (key == "showExperimentPins") { showExperimentPins = parseBool(); parsedAny = true; }
             else if (key == "masterVolume") { masterVolume = parseFloat(masterVolume, 0.0f, 1.0f); parsedAny = true; }
             else if (key.rfind("audioMuted_", 0) == 0 && key.size() == 12)
             {

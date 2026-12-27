@@ -3116,6 +3116,32 @@ int EditorUI::renderInspectTab(
                     queueTooltip(sx - 278, sy - 8, "Custom Object Sound", selectedBody->getCustomImpactSoundPath());
                 }
                 sy += 24;
+
+                // Experiment Pin & On-Canvas Readout Callout
+                drawSectionLabel(
+                    sdl,
+                    sx,
+                    sy,
+                    sw,
+                    "EXPERIMENT PIN",
+                    "On-Canvas Readout Callout",
+                    "Pins a live draggable telemetry tag (v, a, KE, T, q, altitude) with peak markers directly onto this body."
+                );
+                sy += 20;
+                const int pinBtnW = (sw - 8) / 3;
+                if (drawPillButton(sdl, SDL_Rect{ sx, sy, pinBtnW, 20 }, state.selectedBodyPinned ? "Unpin" : "Pin Tag", state.selectedBodyPinned, accentColor(), true))
+                {
+                    actions.togglePinSelected = true;
+                }
+                if (drawPillButton(sdl, SDL_Rect{ sx + pinBtnW + 4, sy, pinBtnW, 20 }, "Rst Pk", false, SDL_Color{ 217, 130, 43, 255 }, true))
+                {
+                    actions.resetExperimentPinPeaks = true;
+                }
+                if (drawPillButton(sdl, SDL_Rect{ sx + (pinBtnW + 4) * 2, sy, pinBtnW, 20 }, "Clear", false, SDL_Color{ 192, 68, 68, 255 }, true))
+                {
+                    actions.clearExperimentPins = true;
+                }
+                sy += 24;
             }
 
             // Collision Filter Layers (categoryBits, maskBits, groupIndex)
@@ -4055,6 +4081,7 @@ void EditorUI::renderActiveMenuDropdown(
             { false, "Field Streamlines",       "",           state.showFieldStreamlines, true, true, 323 },
             { false, "Motion Onion-Skinning",   "",           state.showOnionSkin, true, true, 324 },
             { false, "Cinematic Impact Cam",    "",           state.cinematicImpactCam, true, true, 325 },
+            { false, "Experiment Callouts",     "",           state.showExperimentPins, true, true, 326 },
             { false, "A/B Comparison Lab",      "",           false, false, true, 322 },
             { false, "Toggle Fullscreen",       "F11",        false, false, true, 312 }
         };
@@ -4108,6 +4135,10 @@ void EditorUI::renderActiveMenuDropdown(
             { false, "Toggle Rocket Thruster","",      false, false, hasSelection, 608 },
             { false, "Toggle 1-Way Platform", "",      false, false, hasSelection, 609 },
             { false, "Save as Blueprint",     "",      false, false, true, 611 },
+            { true },
+            { false, state.selectedBodyPinned ? "Unpin Readout Callout" : "Pin Readout Callout", "", state.selectedBodyPinned, true, hasSelection, 612 },
+            { false, "Reset Pin Peak Markers","",      false, false, state.experimentPinCount > 0, 613 },
+            { false, "Clear All Pins",        "",      false, false, state.experimentPinCount > 0, 614 },
             { false, "Delete Object",         "Del",   false, false, hasSelection, 610 }
         };
         break;
@@ -4246,6 +4277,7 @@ void EditorUI::renderActiveMenuDropdown(
             case 323: state.showFieldStreamlines = !state.showFieldStreamlines; break;
             case 324: state.showOnionSkin = !state.showOnionSkin; break;
             case 325: state.cinematicImpactCam = !state.cinematicImpactCam; break;
+            case 326: state.showExperimentPins = !state.showExperimentPins; break;
             case 401: actions.selectLatestBody = true; break;
             case 402: actions.selectNextBody = true; break;
             case 403: actions.deselectAll = true; break;
@@ -4280,6 +4312,9 @@ void EditorUI::renderActiveMenuDropdown(
             case 609: actions.toggleSelectedOneWay = true; break;
             case 610: actions.deleteSelectedAny = true; break;
             case 611: actions.saveBlueprintRequested = true; break;
+            case 612: actions.togglePinSelected = true; break;
+            case 613: actions.resetExperimentPinPeaks = true; break;
+            case 614: actions.clearExperimentPins = true; break;
             case 701: showHelpOverlay = true; helpOverlayPage = 0; break;
             case 702: showHelpOverlay = true; helpOverlayPage = 2; break;
             case 704: showHelpOverlay = true; helpOverlayPage = 1; break;
@@ -4655,6 +4690,10 @@ void EditorUI::renderCommandPaletteModal(
     addCmd("View", state.showFieldStreamlines ? "Hide Field Streamlines" : "Show Field Streamlines", "", "vector field flow arrows gravity magnetic fluid time zone streamlines", true, [&]() { state.showFieldStreamlines = !state.showFieldStreamlines; });
     addCmd("View", state.showOnionSkin ? "Hide Motion Onion-Skinning" : "Show Motion Onion-Skinning", "", "ghost silhouette animation trail pose onion skin", true, [&]() { state.showOnionSkin = !state.showOnionSkin; });
     addCmd("View", state.cinematicImpactCam ? "Disable Cinematic Impact Cam" : "Enable Cinematic Impact Cam", "", "slow motion bullet time shake focus pulse blast impact cam", true, [&]() { state.cinematicImpactCam = !state.cinematicImpactCam; });
+    addCmd("View", state.showExperimentPins ? "Hide Experiment Callouts" : "Show Experiment Callouts", "", "pins tags callout readout telemetry overlay", true, [&]() { state.showExperimentPins = !state.showExperimentPins; });
+    addCmd("Object", state.selectedBodyPinned ? "Unpin Readout Callout on Selected Body" : "Pin Live Readout Callout on Selected Body", "", "experiment pin callout speed accel energy temp charge altitude", hasSelection, [&]() { actions.togglePinSelected = true; });
+    addCmd("Object", "Reset All Experiment Pin Peaks", "", "peaks reset markers clear stats", state.experimentPinCount > 0, [&]() { actions.resetExperimentPinPeaks = true; });
+    addCmd("Object", "Clear All Experiment Pins", "", "remove delete unpin all callouts", state.experimentPinCount > 0, [&]() { actions.clearExperimentPins = true; });
     addCmd("View", "Preview Sound: Impact", "", "audio test sfx collision", true, [&]() { actions.previewSoundEvent = 0; });
     addCmd("View", "Preview Sound: Blast", "", "audio test sfx explosion boom", true, [&]() { actions.previewSoundEvent = 1; });
     addCmd("View", "Preview Sound: Shatter", "", "audio test sfx glass fracture", true, [&]() { actions.previewSoundEvent = 2; });
