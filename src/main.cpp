@@ -3059,6 +3059,23 @@ int main()
 
         SoundEngine soundEngine;
         const bool audioReady = soundEngine.init();
+        bool inReplayAudioPlayback = false;
+        soundEngine.setPlayCallback([&](SoundEvent ev, const std::string& customPath, const SoundPlayParams& params)
+        {
+            if (inReplayAudioPlayback || !recorder.isRecording() || viewState.isReplaying)
+            {
+                return;
+            }
+            ReplaySoundEvent rse;
+            rse.eventType = static_cast<int>(ev);
+            rse.volume = params.volume;
+            rse.pitch = params.pitch;
+            rse.pan = params.pan;
+            rse.material = static_cast<int>(params.material);
+            rse.bypassCooldown = params.bypassCooldown;
+            rse.customPath = customPath;
+            recorder.recordSoundEvent(rse);
+        });
         ABCompareLab abCompareLab;
         bool abMouseJustPressed = false;
         std::vector<AcousticRippleFX> acousticRipples;
@@ -5286,10 +5303,39 @@ int main()
                     {
                         ++viewState.replayCursor;
                         recorder.applyFrameToWorld(viewState.replayCursor, world);
+                        const ReplayFrame& rf = recorder.getFrame(viewState.replayCursor);
+                        inReplayAudioPlayback = true;
+                        for (const ReplaySoundEvent& rse : rf.soundEvents)
+                        {
+                            if (rse.eventType < 0 || rse.eventType >= static_cast<int>(SoundEvent::Count))
+                            {
+                                continue;
+                            }
+                            SoundPlayParams sp;
+                            sp.volume = rse.volume;
+                            sp.pitch = std::clamp(rse.pitch * std::clamp(viewState.timeScale, 0.4f, 1.8f), 0.25f, 2.5f);
+                            sp.pan = rse.pan;
+                            sp.material = static_cast<SoundMaterial>(std::clamp(rse.material, 0, 3));
+                            sp.bypassCooldown = rse.bypassCooldown;
+                            if (!rse.customPath.empty())
+                            {
+                                soundEngine.playCustomFile(rse.customPath, static_cast<SoundEvent>(rse.eventType), sp);
+                            }
+                            else
+                            {
+                                soundEngine.play(static_cast<SoundEvent>(rse.eventType), sp);
+                            }
+                        }
+                        inReplayAudioPlayback = false;
+                        soundEngine.setThrusterLevel(
+                            rf.thrusterLevel,
+                            std::clamp(rf.thrusterPitch * std::clamp(viewState.timeScale, 0.4f, 1.5f), 0.4f, 2.0f)
+                        );
                     }
                     else
                     {
                         viewState.replayPlaying = false;
+                        soundEngine.setThrusterLevel(0.0f, 1.0f);
                         break;
                     }
                 }
@@ -5532,7 +5578,12 @@ int main()
                         if (t->fuelCapacity > 0.0f && t->fuelRemaining <= 0.0f) continue;
                         maxThrustLevel = std::max(maxThrustLevel, std::clamp(t->thrustForce / 45.0f, 0.25f, 1.0f));
                     }
-                    soundEngine.setThrusterLevel(maxThrustLevel, std::clamp(viewState.timeScale, 0.4f, 1.5f));
+                    const float thrustPitch = std::clamp(viewState.timeScale, 0.4f, 1.5f);
+                    soundEngine.setThrusterLevel(maxThrustLevel, thrustPitch);
+                    if (recorder.isRecording())
+                    {
+                        recorder.setPendingThrusterState(maxThrustLevel, thrustPitch);
+                    }
 
                     if (viewState.vfxEnabled)
                     {
@@ -8109,141 +8160,309 @@ int main()
             {
                 pendingScreenshotCapture = true;
             }
-            if (actions.exportReplayStrip && recorder.hasReplay() && recorder.getFrameCount() >= 2)
+            if (actions.exportReplayStrip || actions.exportReplayGif)
             {
-                std::error_code ec;
-                std::filesystem::create_directories("captures", ec);
-                std::ostringstream pathOss;
-                pathOss << "captures/replay_strip_" << std::setw(3) << std::setfill('0') << captureCounter++ << ".bmp";
-                const std::string stripPath = pathOss.str();
-
-                const std::size_t savedCursor = viewState.replayCursor;
-                const bool savedReplaying = viewState.isReplaying;
-                const bool savedPlaying = viewState.replayPlaying;
-                const std::size_t totalFrames = recorder.getFrameCount();
-                constexpr int kCols = 3;
-                constexpr int kRows = 2;
-                constexpr int kTileW = 400;
-                constexpr int kTileH = 225;
-                SDL_Surface* sheet = SDL_CreateRGBSurfaceWithFormat(0, kCols * kTileW, kRows * kTileH, 32, SDL_PIXELFORMAT_ARGB8888);
-                if (sheet != nullptr)
+                auto captureLivePoses = [&]()
                 {
-                    SDL_FillRect(sheet, nullptr, SDL_MapRGBA(sheet->format, 18, 22, 28, 255));
-                    SDL_Renderer* sdlR = renderer.getSDLRenderer();
-                    const SDL_Rect srcRect = canvasRect;
-                    SDL_Surface* frameSurf = SDL_CreateRGBSurfaceWithFormat(0, srcRect.w, srcRect.h, 32, SDL_PIXELFORMAT_ARGB8888);
-                    if (frameSurf != nullptr)
+                    struct LivePoseBackup
                     {
-                        for (int fi = 0; fi < kCols * kRows; ++fi)
-                        {
-                            const std::size_t idx = (totalFrames <= 1) ? 0 : (static_cast<std::size_t>(fi) * (totalFrames - 1)) / static_cast<std::size_t>(kCols * kRows - 1);
-                            recorder.applyFrameToWorld(idx, world);
-                            if (viewState.lightMode) renderer.beginFrame(236, 241, 247);
-                            else renderer.beginFrame(17, 20, 26);
-                            SDL_RenderSetClipRect(sdlR, &srcRect);
-                            if (viewState.showGrid) renderer.drawWorldGrid(srcRect, 0.5f, 2.0f, viewState.lightMode);
-                            for (const RigidBody& rb : bodies)
-                            {
-                                if (!removedBodies.contains(&rb)) renderer.drawBody(rb);
-                            }
-                            for (const SoftBody& sb : softBodies)
-                            {
-                                if (!removedSoftBodies.contains(&sb)) renderer.drawSoftBody(sb);
-                            }
-                            for (const DistanceJoint* dj : world.getDistanceJoints()) renderer.drawDistanceJoint(*dj);
-                            for (const RevoluteJoint* rj : world.getRevoluteJoints()) renderer.drawRevoluteJoint(*rj);
-                            for (const WeldJoint* wj : world.getWeldJoints()) renderer.drawWeldJoint(*wj);
-                            SDL_RenderSetClipRect(sdlR, nullptr);
-                            SDL_RenderReadPixels(sdlR, &srcRect, SDL_PIXELFORMAT_ARGB8888, frameSurf->pixels, frameSurf->pitch);
-                            SDL_Rect dst{ (fi % kCols) * kTileW + 2, (fi / kCols) * kTileH + 2, kTileW - 4, kTileH - 4 };
-                            SDL_BlitScaled(frameSurf, nullptr, sheet, &dst);
-                        }
-                        SDL_FreeSurface(frameSurf);
+                        std::vector<ReplayBodyState> bodies;
+                        std::vector<std::vector<Vector2>> softPos;
+                        std::vector<std::vector<Vector2>> softPrev;
+                    };
+                    LivePoseBackup backup;
+                    for (RigidBody* b : world.getBodies())
+                    {
+                        if (b == nullptr) backup.bodies.push_back(ReplayBodyState{});
+                        else backup.bodies.push_back(ReplayBodyState{ b->getPosition(), b->getVelocity(), b->getRotation(), b->getAngularVelocity(), b->isAwake() });
                     }
-                    if (SDL_SaveBMP(sheet, stripPath.c_str()) == 0)
+                    for (SoftBody* sb : world.getSoftBodies())
                     {
-                        setToast("Saved " + stripPath);
+                        std::vector<Vector2> pos, prev;
+                        if (sb != nullptr)
+                        {
+                            for (const SoftBodyParticle& p : sb->getParticles())
+                            {
+                                pos.push_back(p.position);
+                                prev.push_back(p.previousPosition);
+                            }
+                        }
+                        backup.softPos.push_back(std::move(pos));
+                        backup.softPrev.push_back(std::move(prev));
+                    }
+                    return backup;
+                };
+                auto restoreLivePoses = [&](const auto& backup)
+                {
+                    const auto& wBodies = world.getBodies();
+                    const std::size_t bc = std::min(wBodies.size(), backup.bodies.size());
+                    for (std::size_t i = 0; i < bc; ++i)
+                    {
+                        RigidBody* b = wBodies[i];
+                        if (b == nullptr) continue;
+                        b->setPosition(backup.bodies[i].position);
+                        b->setRotation(backup.bodies[i].rotation);
+                        if (!b->isStatic())
+                        {
+                            b->setVelocity(backup.bodies[i].velocity);
+                            b->setAngularVelocity(backup.bodies[i].angularVelocity);
+                            b->setAwake(backup.bodies[i].awake);
+                        }
+                    }
+                    const auto& wSofts = world.getSoftBodies();
+                    const std::size_t sc = std::min(wSofts.size(), backup.softPos.size());
+                    for (std::size_t s = 0; s < sc; ++s)
+                    {
+                        SoftBody* sb = wSofts[s];
+                        if (sb == nullptr) continue;
+                        auto& pts = sb->getParticles();
+                        const std::size_t pc = std::min(pts.size(), backup.softPos[s].size());
+                        for (std::size_t p = 0; p < pc; ++p)
+                        {
+                            pts[p].position = backup.softPos[s][p];
+                            if (p < backup.softPrev[s].size()) pts[p].previousPosition = backup.softPrev[s][p];
+                        }
+                    }
+                };
+                auto renderWorldForExport = [&](const SDL_Rect& srcRect, float animTime)
+                {
+                    SDL_Renderer* sdlR = renderer.getSDLRenderer();
+                    if (viewState.lightMode) renderer.beginFrame(236, 241, 247);
+                    else renderer.beginFrame(17, 20, 26);
+                    SDL_RenderSetClipRect(sdlR, &srcRect);
+                    if (viewState.showGrid) renderer.drawWorldGrid(srcRect, 0.5f, 1.0f, viewState.lightMode);
+                    if (viewState.arenaBoundsEnabled)
+                    {
+                        const Vector2 roomTopLeft = renderer.worldToScreen(Vector2(1.0f, 0.0f));
+                        const Vector2 roomBottomRight = renderer.worldToScreen(Vector2(19.0f, 12.0f));
+                        const SDL_Rect arenaRect{
+                            static_cast<int>(roomTopLeft.x),
+                            static_cast<int>(roomTopLeft.y),
+                            static_cast<int>(roomBottomRight.x - roomTopLeft.x),
+                            static_cast<int>(roomBottomRight.y - roomTopLeft.y)
+                        };
+                        SDL_SetRenderDrawColor(sdlR, 52, 60, 76, 255);
+                        SDL_RenderDrawRect(sdlR, &arenaRect);
+                        renderer.drawPlane(floor);
+                        renderer.drawPlane(leftWall);
+                        renderer.drawPlane(rightWall);
+                    }
+                    for (const PhysicsWorld::GravityWell* gw : world.getGravityWells())
+                    {
+                        if (gw != nullptr && (gw->body == nullptr || !removedBodies.contains(gw->body))) renderer.drawGravityWell(*gw);
+                    }
+                    for (const PhysicsWorld::FluidVolume* fluid : world.getFluidVolumes())
+                    {
+                        if (fluid != nullptr) renderer.drawFluidVolume(*fluid, animTime);
+                    }
+                    for (const PhysicsWorld::MagneticField* mf : world.getMagneticFields())
+                    {
+                        if (mf != nullptr) renderer.drawMagneticField(*mf, animTime, false);
+                    }
+                    for (const PhysicsWorld::TimeZone* tz : world.getTimeZones())
+                    {
+                        if (tz != nullptr) renderer.drawTimeZone(*tz, animTime);
+                    }
+                    for (const PhysicsWorld::PortalPair* pp : world.getPortalPairs())
+                    {
+                        if (pp != nullptr) renderer.drawPortalPair(*pp, animTime);
+                    }
+                    for (const PhysicsWorld::TriggerRule* tr : world.getTriggerRules())
+                    {
+                        if (tr != nullptr) renderer.drawTriggerWire(*tr, animTime);
+                    }
+                    renderer.drawCoulombLinks(world);
+                    renderer.drawSPHFluid(world.getSPHFluid(), animTime);
+                    for (const RigidBody& rb : bodies)
+                    {
+                        if (removedBodies.contains(&rb)) continue;
+                        renderer.drawBody(rb);
+                        renderer.drawChargeBadge(rb);
+                        renderer.drawThermalOverlay(rb, animTime);
+                    }
+                    for (const PhysicsWorld::BodyThruster* thruster : world.getThrusters())
+                    {
+                        if (thruster != nullptr && thruster->body != nullptr && !removedBodies.contains(thruster->body))
+                        {
+                            renderer.drawThruster(*thruster, animTime);
+                        }
+                    }
+                    for (const SoftBody& sb : softBodies)
+                    {
+                        if (!removedSoftBodies.contains(&sb)) renderer.drawSoftBody(sb);
+                    }
+                    auto isExportJointActive = [&](const auto& joint)
+                    {
+                        return !removedBodies.contains(joint.getBodyA()) && !removedBodies.contains(joint.getBodyB());
+                    };
+                    for (const DistanceJoint* dj : world.getDistanceJoints())
+                    {
+                        if (dj != nullptr && isExportJointActive(*dj)) renderer.drawDistanceJoint(*dj);
+                    }
+                    for (const RevoluteJoint* rj : world.getRevoluteJoints())
+                    {
+                        if (rj != nullptr && isExportJointActive(*rj)) renderer.drawRevoluteJoint(*rj);
+                    }
+                    for (const WeldJoint* wj : world.getWeldJoints())
+                    {
+                        if (wj != nullptr && isExportJointActive(*wj)) renderer.drawWeldJoint(*wj);
+                    }
+                    for (const PrismaticJoint* pj : world.getPrismaticJoints())
+                    {
+                        if (pj != nullptr && isExportJointActive(*pj)) renderer.drawPrismaticJoint(*pj);
+                    }
+                    for (const PulleyJoint* pj : world.getPulleyJoints())
+                    {
+                        if (pj != nullptr && isExportJointActive(*pj)) renderer.drawPulleyJoint(*pj);
+                    }
+                    for (const GearJoint* gj : world.getGearJoints())
+                    {
+                        if (gj == nullptr) continue;
+                        const auto connected = gj->getConnectedBodies();
+                        const bool ok = std::none_of(connected.begin(), connected.end(), [&](RigidBody* b) { return removedBodies.contains(b); });
+                        if (ok) renderer.drawGearJoint(*gj);
+                    }
+                    for (const WheelJoint* wj : world.getWheelJoints())
+                    {
+                        if (wj != nullptr && isExportJointActive(*wj)) renderer.drawWheelJoint(*wj);
+                    }
+                    for (const PhysicsWorld::CutJointRemnant& remnant : world.getCutJointRemnants())
+                    {
+                        renderer.drawCutJointRemnant(remnant);
+                    }
+                    SDL_RenderSetClipRect(sdlR, nullptr);
+                };
+
+                if (actions.exportReplayStrip && recorder.hasReplay() && recorder.getFrameCount() >= 2 && canvasRect.w > 0 && canvasRect.h > 0)
+                {
+                    std::error_code ec;
+                    std::filesystem::create_directories("captures", ec);
+                    std::ostringstream pathOss;
+                    pathOss << "captures/replay_strip_" << std::setw(3) << std::setfill('0') << captureCounter++ << ".bmp";
+                    const std::string stripPath = pathOss.str();
+
+                    const std::size_t savedCursor = viewState.replayCursor;
+                    const bool savedReplaying = viewState.isReplaying;
+                    const bool savedPlaying = viewState.replayPlaying;
+                    const auto liveBackup = captureLivePoses();
+                    const std::size_t totalFrames = recorder.getFrameCount();
+                    constexpr int kCols = 3;
+                    constexpr int kRows = 2;
+                    constexpr int kTileW = 400;
+                    constexpr int kTileH = 225;
+                    SDL_Surface* sheet = SDL_CreateRGBSurfaceWithFormat(0, kCols * kTileW, kRows * kTileH, 32, SDL_PIXELFORMAT_ARGB8888);
+                    if (sheet != nullptr)
+                    {
+                        SDL_FillRect(sheet, nullptr, SDL_MapRGBA(sheet->format, 18, 22, 28, 255));
+                        SDL_Renderer* sdlR = renderer.getSDLRenderer();
+                        const SDL_Rect srcRect = canvasRect;
+                        SDL_Surface* frameSurf = SDL_CreateRGBSurfaceWithFormat(0, srcRect.w, srcRect.h, 32, SDL_PIXELFORMAT_ARGB8888);
+                        if (frameSurf != nullptr)
+                        {
+                            SDL_SetSurfaceBlendMode(frameSurf, SDL_BLENDMODE_NONE);
+                            for (int fi = 0; fi < kCols * kRows; ++fi)
+                            {
+                                const std::size_t idx = (totalFrames <= 1) ? 0 : (static_cast<std::size_t>(fi) * (totalFrames - 1)) / static_cast<std::size_t>(kCols * kRows - 1);
+                                recorder.applyFrameToWorld(idx, world);
+                                renderWorldForExport(srcRect, recorder.getFrame(idx).timeSeconds);
+                                SDL_RenderReadPixels(sdlR, &srcRect, SDL_PIXELFORMAT_ARGB8888, frameSurf->pixels, frameSurf->pitch);
+                                SDL_Rect dst{ (fi % kCols) * kTileW + 2, (fi / kCols) * kTileH + 2, kTileW - 4, kTileH - 4 };
+                                SDL_BlitScaled(frameSurf, nullptr, sheet, &dst);
+                            }
+                            SDL_FreeSurface(frameSurf);
+                        }
+                        if (SDL_SaveBMP(sheet, stripPath.c_str()) == 0)
+                        {
+                            setToast("Saved " + stripPath);
+                        }
+                        else
+                        {
+                            setToast("Failed to save replay strip");
+                        }
+                        SDL_FreeSurface(sheet);
+                    }
+                    viewState.replayCursor = savedCursor;
+                    viewState.isReplaying = savedReplaying;
+                    viewState.replayPlaying = savedPlaying;
+                    if (savedReplaying)
+                    {
+                        recorder.applyFrameToWorld(savedCursor, world);
                     }
                     else
                     {
-                        setToast("Failed to save replay strip");
+                        restoreLivePoses(liveBackup);
                     }
-                    SDL_FreeSurface(sheet);
                 }
-                viewState.replayCursor = savedCursor;
-                viewState.isReplaying = savedReplaying;
-                viewState.replayPlaying = savedPlaying;
-                if (savedReplaying)
+                if (actions.exportReplayGif && recorder.hasReplay() && recorder.getFrameCount() >= 2 && canvasRect.w > 0 && canvasRect.h > 0)
                 {
-                    recorder.applyFrameToWorld(savedCursor, world);
-                }
-            }
-            if (actions.exportReplayGif && recorder.hasReplay() && recorder.getFrameCount() >= 2)
-            {
-                std::error_code ec;
-                std::filesystem::create_directories("captures", ec);
-                std::ostringstream pathOss;
-                pathOss << "captures/clip_" << std::setw(3) << std::setfill('0') << captureCounter++ << ".gif";
-                const std::string gifPath = pathOss.str();
+                    std::error_code ec;
+                    std::filesystem::create_directories("captures", ec);
+                    std::ostringstream pathOss;
+                    pathOss << "captures/clip_" << std::setw(3) << std::setfill('0') << captureCounter++ << ".gif";
+                    const std::string gifPath = pathOss.str();
 
-                const std::size_t savedCursor = viewState.replayCursor;
-                const bool savedReplaying = viewState.isReplaying;
-                const bool savedPlaying = viewState.replayPlaying;
-                const std::size_t totalFrames = recorder.getFrameCount();
-                constexpr int kGifW = 480;
-                constexpr int kGifH = 270;
-                const int outFrames = static_cast<int>(std::min<std::size_t>(36, totalFrames));
+                    const std::size_t savedCursor = viewState.replayCursor;
+                    const bool savedReplaying = viewState.isReplaying;
+                    const bool savedPlaying = viewState.replayPlaying;
+                    const auto liveBackup = captureLivePoses();
+                    const std::size_t totalFrames = recorder.getFrameCount();
+                    constexpr int kGifW = 480;
+                    constexpr int kGifH = 270;
+                    const int outFrames = static_cast<int>(std::min<std::size_t>(36, totalFrames));
 
-                GifWriter writer;
-                if (writer.open(gifPath, kGifW, kGifH))
-                {
-                    SDL_Renderer* sdlR = renderer.getSDLRenderer();
-                    const SDL_Rect srcRect = canvasRect;
-                    SDL_Surface* frameSurf = SDL_CreateRGBSurfaceWithFormat(0, srcRect.w, srcRect.h, 32, SDL_PIXELFORMAT_ARGB8888);
-                    SDL_Surface* scaledSurf = SDL_CreateRGBSurfaceWithFormat(0, kGifW, kGifH, 32, SDL_PIXELFORMAT_ARGB8888);
-                    if (frameSurf != nullptr && scaledSurf != nullptr)
+                    GifWriter writer;
+                    if (writer.open(gifPath, kGifW, kGifH))
                     {
-                        for (int fi = 0; fi < outFrames; ++fi)
+                        SDL_Renderer* sdlR = renderer.getSDLRenderer();
+                        const SDL_Rect srcRect = canvasRect;
+                        SDL_Surface* frameSurf = SDL_CreateRGBSurfaceWithFormat(0, srcRect.w, srcRect.h, 32, SDL_PIXELFORMAT_ARGB8888);
+                        SDL_Surface* scaledSurf = SDL_CreateRGBSurfaceWithFormat(0, kGifW, kGifH, 32, SDL_PIXELFORMAT_ARGB8888);
+                        int writtenFrames = 0;
+                        if (frameSurf != nullptr && scaledSurf != nullptr)
                         {
-                            const std::size_t idx = (outFrames <= 1) ? 0 : (static_cast<std::size_t>(fi) * (totalFrames - 1)) / static_cast<std::size_t>(outFrames - 1);
-                            recorder.applyFrameToWorld(idx, world);
-                            if (viewState.lightMode) renderer.beginFrame(236, 241, 247);
-                            else renderer.beginFrame(17, 20, 26);
-                            SDL_RenderSetClipRect(sdlR, &srcRect);
-                            if (viewState.showGrid) renderer.drawWorldGrid(srcRect, 0.5f, 2.0f, viewState.lightMode);
-                            for (const RigidBody& rb : bodies)
+                            SDL_SetSurfaceBlendMode(frameSurf, SDL_BLENDMODE_NONE);
+                            SDL_SetSurfaceBlendMode(scaledSurf, SDL_BLENDMODE_NONE);
+                            for (int fi = 0; fi < outFrames; ++fi)
                             {
-                                if (!removedBodies.contains(&rb)) renderer.drawBody(rb);
+                                const std::size_t idx = (outFrames <= 1) ? 0 : (static_cast<std::size_t>(fi) * (totalFrames - 1)) / static_cast<std::size_t>(outFrames - 1);
+                                recorder.applyFrameToWorld(idx, world);
+                                renderWorldForExport(srcRect, recorder.getFrame(idx).timeSeconds);
+                                SDL_RenderReadPixels(sdlR, &srcRect, SDL_PIXELFORMAT_ARGB8888, frameSurf->pixels, frameSurf->pitch);
+                                SDL_BlitScaled(frameSurf, nullptr, scaledSurf, nullptr);
+                                if (writer.writeFrameARGB8888(static_cast<const std::uint8_t*>(scaledSurf->pixels), scaledSurf->pitch, 8))
+                                {
+                                    ++writtenFrames;
+                                }
                             }
-                            for (const SoftBody& sb : softBodies)
-                            {
-                                if (!removedSoftBodies.contains(&sb)) renderer.drawSoftBody(sb);
-                            }
-                            for (const DistanceJoint* dj : world.getDistanceJoints()) renderer.drawDistanceJoint(*dj);
-                            for (const RevoluteJoint* rj : world.getRevoluteJoints()) renderer.drawRevoluteJoint(*rj);
-                            for (const WeldJoint* wj : world.getWeldJoints()) renderer.drawWeldJoint(*wj);
-                            SDL_RenderSetClipRect(sdlR, nullptr);
-                            SDL_RenderReadPixels(sdlR, &srcRect, SDL_PIXELFORMAT_ARGB8888, frameSurf->pixels, frameSurf->pitch);
-                            SDL_BlitScaled(frameSurf, nullptr, scaledSurf, nullptr);
-                            writer.writeFrameARGB8888(static_cast<const std::uint8_t*>(scaledSurf->pixels), scaledSurf->pitch, 8);
+                        }
+                        if (frameSurf != nullptr) SDL_FreeSurface(frameSurf);
+                        if (scaledSurf != nullptr) SDL_FreeSurface(scaledSurf);
+                        writer.close();
+                        if (writtenFrames > 0)
+                        {
+                            setToast("Saved " + gifPath + " (" + std::to_string(writtenFrames) + " frames)");
+                        }
+                        else
+                        {
+                            setToast("Failed to render GIF frames");
                         }
                     }
-                    if (frameSurf != nullptr) SDL_FreeSurface(frameSurf);
-                    if (scaledSurf != nullptr) SDL_FreeSurface(scaledSurf);
-                    writer.close();
-                    setToast("Saved " + gifPath + " (" + std::to_string(outFrames) + " frames)");
-                }
-                else
-                {
-                    setToast("Failed to write GIF clip");
-                }
+                    else
+                    {
+                        setToast("Failed to write GIF clip");
+                    }
 
-                viewState.replayCursor = savedCursor;
-                viewState.isReplaying = savedReplaying;
-                viewState.replayPlaying = savedPlaying;
-                if (savedReplaying)
-                {
-                    recorder.applyFrameToWorld(savedCursor, world);
+                    viewState.replayCursor = savedCursor;
+                    viewState.isReplaying = savedReplaying;
+                    viewState.replayPlaying = savedPlaying;
+                    if (savedReplaying)
+                    {
+                        recorder.applyFrameToWorld(savedCursor, world);
+                    }
+                    else
+                    {
+                        restoreLivePoses(liveBackup);
+                    }
                 }
             }
 
@@ -8325,7 +8544,7 @@ int main()
                 setToast("Reset object sound to Auto default");
             }
             soundEngine.update(deltaTime);
-            if (viewState.paused)
+            if (viewState.paused || (viewState.isReplaying && !viewState.replayPlaying))
             {
                 soundEngine.setThrusterLevel(0.0f, 1.0f);
             }

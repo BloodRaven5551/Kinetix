@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -106,6 +107,7 @@ private:
 
     mutable std::mutex mixerMutex;
     std::array<ActiveVoice, kMaxVoices> voices{};
+    std::function<void(SoundEvent, const std::string&, const SoundPlayParams&)> playCallback;
 
     void synthesizeDefaultClips();
     DecodedClip synthesizeEvent(SoundEvent event, SoundMaterial material) const;
@@ -147,6 +149,7 @@ public:
     void play(SoundEvent event, const SoundPlayParams& params = {});
     void playCustomFile(const std::string& filePath, SoundEvent fallbackEvent, const SoundPlayParams& params = {});
     void preview(SoundEvent event);
+    void setPlayCallback(std::function<void(SoundEvent, const std::string&, const SoundPlayParams&)> cb);
 
     void setThrusterLevel(float level, float pitch = 1.0f);
     void stopAll();

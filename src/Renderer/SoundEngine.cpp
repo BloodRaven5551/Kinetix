@@ -569,28 +569,36 @@ void SoundEngine::play(SoundEvent event, const SoundPlayParams& params)
         transient = synthesizeEvent(SoundEvent::Impact, params.material).samples;
     }
 
-    std::lock_guard<std::mutex> lock(mixerMutex);
-    if (!masterEnabled || eventMuted[idx])
+    std::function<void(SoundEvent, const std::string&, const SoundPlayParams&)> cbCopy;
     {
-        return;
-    }
-    if (!params.bypassCooldown && eventCooldownRemaining[idx] > 0.0f)
-    {
-        return;
-    }
-    eventCooldownRemaining[idx] = eventMinCooldown[idx];
-
-    if (useMaterialSynth)
-    {
-        enqueueVoiceLocked(event, nullptr, std::move(transient), params);
-    }
-    else
-    {
-        const DecodedClip& clip = !customClips[idx].samples.empty() ? customClips[idx] : proceduralClips[idx];
-        if (!clip.samples.empty())
+        std::lock_guard<std::mutex> lock(mixerMutex);
+        if (!masterEnabled || eventMuted[idx])
         {
-            enqueueVoiceLocked(event, &clip.samples, {}, params);
+            return;
         }
+        if (!params.bypassCooldown && eventCooldownRemaining[idx] > 0.0f)
+        {
+            return;
+        }
+        eventCooldownRemaining[idx] = eventMinCooldown[idx];
+
+        if (useMaterialSynth)
+        {
+            enqueueVoiceLocked(event, nullptr, std::move(transient), params);
+        }
+        else
+        {
+            const DecodedClip& clip = !customClips[idx].samples.empty() ? customClips[idx] : proceduralClips[idx];
+            if (!clip.samples.empty())
+            {
+                enqueueVoiceLocked(event, &clip.samples, {}, params);
+            }
+        }
+        cbCopy = playCallback;
+    }
+    if (cbCopy)
+    {
+        cbCopy(event, "", params);
     }
 }
 
@@ -630,21 +638,35 @@ void SoundEngine::playCustomFile(const std::string& filePath, SoundEvent fallbac
         cachedPtr = &stored.samples;
     }
 
+    std::function<void(SoundEvent, const std::string&, const SoundPlayParams&)> cbCopy;
     const std::size_t idx = static_cast<std::size_t>(fallbackEvent);
+    {
+        std::lock_guard<std::mutex> lock(mixerMutex);
+        if (!masterEnabled || (idx < kEventCount && eventMuted[idx]))
+        {
+            return;
+        }
+        if (!params.bypassCooldown && idx < kEventCount && eventCooldownRemaining[idx] > 0.0f)
+        {
+            return;
+        }
+        if (idx < kEventCount)
+        {
+            eventCooldownRemaining[idx] = eventMinCooldown[idx];
+        }
+        enqueueVoiceLocked(fallbackEvent, cachedPtr, {}, params);
+        cbCopy = playCallback;
+    }
+    if (cbCopy)
+    {
+        cbCopy(fallbackEvent, filePath, params);
+    }
+}
+
+void SoundEngine::setPlayCallback(std::function<void(SoundEvent, const std::string&, const SoundPlayParams&)> cb)
+{
     std::lock_guard<std::mutex> lock(mixerMutex);
-    if (!masterEnabled || (idx < kEventCount && eventMuted[idx]))
-    {
-        return;
-    }
-    if (!params.bypassCooldown && idx < kEventCount && eventCooldownRemaining[idx] > 0.0f)
-    {
-        return;
-    }
-    if (idx < kEventCount)
-    {
-        eventCooldownRemaining[idx] = eventMinCooldown[idx];
-    }
-    enqueueVoiceLocked(fallbackEvent, cachedPtr, {}, params);
+    playCallback = std::move(cb);
 }
 
 void SoundEngine::preview(SoundEvent event)

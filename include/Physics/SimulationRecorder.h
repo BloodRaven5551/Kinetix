@@ -32,12 +32,26 @@ struct ReplayBodyState
     bool awake = true;
 };
 
+struct ReplaySoundEvent
+{
+    int eventType = 0;      // maps to SoundEvent enum value
+    float volume = 1.0f;
+    float pitch = 1.0f;
+    float pan = 0.0f;
+    int material = 0;       // maps to SoundMaterial enum value
+    bool bypassCooldown = false;
+    std::string customPath; // optional per-body custom SFX path
+};
+
 struct ReplayFrame
 {
     float timeSeconds = 0.0f;
     std::vector<ReplayBodyState> bodies;
     std::vector<std::vector<Vector2>> softBodyPositions;
     std::vector<std::vector<Vector2>> softBodyPreviousPositions;
+    std::vector<ReplaySoundEvent> soundEvents;
+    float thrusterLevel = 0.0f;
+    float thrusterPitch = 1.0f;
 };
 
 /**
@@ -53,6 +67,9 @@ public:
 private:
     std::vector<TelemetrySample> telemetryHistory;
     std::vector<ReplayFrame> replayFrames;
+    std::vector<ReplaySoundEvent> pendingSoundEvents;
+    float pendingThrusterLevel = 0.0f;
+    float pendingThrusterPitch = 1.0f;
     std::string initialSceneJson;
     bool recording = false;
 
@@ -71,6 +88,8 @@ public:
         const PhysicsWorld& world,
         const std::vector<SceneSurfaceTag>& surfaceTags = {}
     );
+    void recordSoundEvent(const ReplaySoundEvent& ev);
+    void setPendingThrusterState(float level, float pitch);
     bool captureFrame(const PhysicsWorld& world, float simTime);
     void stopRecording();
     void clearReplay();

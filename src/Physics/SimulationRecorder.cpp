@@ -103,9 +103,34 @@ void SimulationRecorder::startRecording(
 {
     replayFrames.clear();
     replayFrames.reserve(kMaxReplayFrames);
+    pendingSoundEvents.clear();
+    pendingThrusterLevel = 0.0f;
+    pendingThrusterPitch = 1.0f;
     initialSceneJson = SceneSerializer::serializeToJson(world, surfaceTags);
     replayFrames.push_back(buildFrame(world, 0.0f));
     recording = true;
+}
+
+void SimulationRecorder::recordSoundEvent(const ReplaySoundEvent& ev)
+{
+    if (!recording)
+    {
+        return;
+    }
+    if (pendingSoundEvents.size() < 16)
+    {
+        pendingSoundEvents.push_back(ev);
+    }
+}
+
+void SimulationRecorder::setPendingThrusterState(float level, float pitch)
+{
+    if (!recording)
+    {
+        return;
+    }
+    pendingThrusterLevel = level;
+    pendingThrusterPitch = pitch;
 }
 
 bool SimulationRecorder::captureFrame(const PhysicsWorld& world, float simTime)
@@ -115,7 +140,12 @@ bool SimulationRecorder::captureFrame(const PhysicsWorld& world, float simTime)
         recording = false;
         return false;
     }
-    replayFrames.push_back(buildFrame(world, simTime));
+    ReplayFrame frame = buildFrame(world, simTime);
+    frame.soundEvents = std::move(pendingSoundEvents);
+    pendingSoundEvents.clear();
+    frame.thrusterLevel = pendingThrusterLevel;
+    frame.thrusterPitch = pendingThrusterPitch;
+    replayFrames.push_back(std::move(frame));
     if (replayFrames.size() >= kMaxReplayFrames)
     {
         recording = false;
@@ -132,6 +162,9 @@ void SimulationRecorder::clearReplay()
 {
     recording = false;
     replayFrames.clear();
+    pendingSoundEvents.clear();
+    pendingThrusterLevel = 0.0f;
+    pendingThrusterPitch = 1.0f;
     initialSceneJson.clear();
 }
 

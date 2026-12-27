@@ -114,8 +114,6 @@ private:
         };
 
         // Fast integer-keyed dictionary (prevCode << 8 | nextByte)
-        std::vector<int> dict(4096 * 1, 0);
-        (void)dict;
         std::unordered_map<std::uint32_t, int> table;
         table.reserve(4096);
 
@@ -140,11 +138,13 @@ private:
                     emitCode(cur, codeSize);
                     if (nextCode < 4096)
                     {
-                        table[key] = nextCode++;
+                        // GIF89a LZW: widen codeSize BEFORE assigning entry (1 << codeSize)
+                        // so encoder and decoder stay strictly in lockstep.
                         if (nextCode == (1 << codeSize) && codeSize < 12)
                         {
                             ++codeSize;
                         }
+                        table[key] = nextCode++;
                     }
                     else
                     {
